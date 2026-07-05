@@ -1,0 +1,916 @@
+{% comment %}
+==============================================================================
+  PRODUCT LANDING PAGE — single-product, high-conversion Shopify section
+==============================================================================
+  Upload this file to your theme as:  sections/product-landing.liquid
+  Then add the "Product Landing Page" section to any template in the
+  theme editor (Online Store > Customize).
+
+  NO third-party apps or theme dependencies required.
+  All copy, images and colors are editable in the theme editor via the
+  schema settings at the bottom of this file.
+
+  SCHEMA SETTING  ->  VISIBLE ELEMENT MAP
+  ----------------------------------------------------------------------------
+  product                     -> Product whose variant is added to cart by
+                                 both CTA forms (hero + bottom)
+  accent_color                -> --accent-color CSS variable (buttons, stars,
+                                 highlights). Swap the whole page accent here.
+
+  HERO
+  hero_headline               -> Big headline at top of hero
+  hero_subheadline            -> Supporting line under the headline
+  image_1 ... image_5         -> Gallery images (image_1 loads as the main
+                                 featured image; all 5 appear as thumbnails)
+  benefit_icon_1..5           -> Icon (emoji/symbol) on each benefit badge
+  benefit_text_1..5           -> Label text on each benefit badge
+  cta_label                   -> Text on both CTA buttons
+  urgency_text                -> Urgency line under the hero CTA
+                                 (e.g. "Only 7 left in stock")
+  viewers_enabled             -> Toggles the live "X people viewing" counter
+
+  REVIEWS (cards 1-5)
+  review_name_1..5            -> Reviewer name on each card
+  review_rating_1..5          -> Star rating (1-5) on each card
+  review_text_1..5            -> Review body text on each card
+  reviews_heading             -> Heading above the carousel
+
+  PRODUCT DETAILS / TRUST
+  details_heading             -> Heading above the info blocks
+  description_title / _body   -> "Product description" block
+  how_title / how_body        -> "How it works" block
+  ingredients_title / _body   -> "Ingredients / materials" block
+  guarantee_title / _body     -> "Guarantee / returns" block
+  lifestyle_image             -> Before/after or lifestyle image slot
+  lifestyle_caption           -> Caption under that image
+
+  BOTTOM CTA
+  bottom_cta_heading          -> Heading above the bottom CTA
+  bottom_urgency_text         -> Urgency/value reminder under bottom CTA
+==============================================================================
+{% endcomment %}
+
+{%- liquid
+  assign product = section.settings.product
+  assign variant_id = ''
+  if product != blank
+    assign variant_id = product.selected_or_first_available_variant.id
+  endif
+-%}
+
+<style>
+  #PLP-{{ section.id }} {
+    --accent-color: {{ section.settings.accent_color | default: '#e94f37' }};
+    --plp-bg: #fbfaf8;
+    --plp-ink: #1c1c1e;
+    --plp-muted: #6b6b70;
+    --plp-line: #e8e6e1;
+    --plp-radius: 14px;
+
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif;
+    background: var(--plp-bg);
+    color: var(--plp-ink);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #PLP-{{ section.id }} *,
+  #PLP-{{ section.id }} *::before,
+  #PLP-{{ section.id }} *::after { box-sizing: border-box; }
+
+  #PLP-{{ section.id }} .plp-container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* ---------- image placeholders ---------- */
+  #PLP-{{ section.id }} .plp-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    background: #ececec;
+    color: #9a9a9e;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: center;
+    padding: 8px;
+    user-select: none;
+  }
+
+  #PLP-{{ section.id }} img {
+    display: block;
+    max-width: 100%;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* ============================================================
+     1. HERO
+  ============================================================ */
+  #PLP-{{ section.id }} .plp-hero {
+    padding: 40px 0 56px;
+  }
+
+  #PLP-{{ section.id }} .plp-hero-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  /* gallery */
+  #PLP-{{ section.id }} .plp-main-image {
+    aspect-ratio: 1 / 1;
+    border-radius: var(--plp-radius);
+    overflow: hidden;
+    border: 1px solid var(--plp-line);
+    background: #ececec;
+  }
+
+  #PLP-{{ section.id }} .plp-thumbs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  #PLP-{{ section.id }} .plp-thumb {
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 2px solid var(--plp-line);
+    background: #ececec;
+    cursor: pointer;
+    padding: 0;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+
+  #PLP-{{ section.id }} .plp-thumb:hover { transform: translateY(-2px); }
+
+  #PLP-{{ section.id }} .plp-thumb.is-active {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 25%, transparent);
+  }
+
+  #PLP-{{ section.id }} .plp-thumb .plp-placeholder { font-size: 0.55rem; }
+
+  /* copy column */
+  #PLP-{{ section.id }} .plp-headline {
+    font-size: clamp(1.9rem, 5vw, 2.9rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    margin: 0 0 14px;
+  }
+
+  #PLP-{{ section.id }} .plp-subheadline {
+    font-size: clamp(1rem, 2.5vw, 1.2rem);
+    color: var(--plp-muted);
+    margin: 0 0 26px;
+    max-width: 34em;
+  }
+
+  /* benefit badges */
+  #PLP-{{ section.id }} .plp-benefits {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0 0 30px;
+    padding: 0;
+    list-style: none;
+  }
+
+  #PLP-{{ section.id }} .plp-benefit {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #fff;
+    border: 1px solid var(--plp-line);
+    border-radius: 999px;
+    padding: 10px 18px 10px 12px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  #PLP-{{ section.id }} .plp-benefit-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent-color) 12%, #fff);
+    color: var(--accent-color);
+    font-size: 1rem;
+  }
+
+  /* CTA */
+  #PLP-{{ section.id }} .plp-cta-button {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    padding: 18px 32px;
+    border: none;
+    border-radius: 999px;
+    background: var(--accent-color);
+    color: #fff;
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--accent-color) 35%, transparent);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  }
+
+  #PLP-{{ section.id }} .plp-cta-button:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+    box-shadow: 0 12px 28px color-mix(in srgb, var(--accent-color) 45%, transparent);
+  }
+
+  #PLP-{{ section.id }} .plp-cta-button:active { transform: translateY(0); }
+
+  #PLP-{{ section.id }} .plp-cta-button[disabled] {
+    background: #c9c9cd;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  #PLP-{{ section.id }} .plp-urgency {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--accent-color);
+  }
+
+  #PLP-{{ section.id }} .plp-urgency-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-color);
+    animation: plp-pulse-{{ section.id }} 1.6s ease-in-out infinite;
+  }
+
+  @keyframes plp-pulse-{{ section.id }} {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.35; transform: scale(0.75); }
+  }
+
+  #PLP-{{ section.id }} .plp-viewers {
+    margin-top: 6px;
+    font-size: 0.85rem;
+    color: var(--plp-muted);
+  }
+
+  /* ============================================================
+     2. REVIEWS CAROUSEL
+  ============================================================ */
+  #PLP-{{ section.id }} .plp-reviews {
+    padding: 56px 0;
+    background: #fff;
+    border-top: 1px solid var(--plp-line);
+    border-bottom: 1px solid var(--plp-line);
+  }
+
+  #PLP-{{ section.id }} .plp-section-heading {
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-align: center;
+    margin: 0 0 32px;
+  }
+
+  #PLP-{{ section.id }} .plp-carousel-wrap { position: relative; }
+
+  #PLP-{{ section.id }} .plp-carousel {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 8px 4px 20px;
+  }
+
+  #PLP-{{ section.id }} .plp-carousel::-webkit-scrollbar { display: none; }
+
+  #PLP-{{ section.id }} .plp-review-card {
+    flex: 0 0 85%;
+    scroll-snap-align: center;
+    background: var(--plp-bg);
+    border: 1px solid var(--plp-line);
+    border-radius: var(--plp-radius);
+    padding: 24px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  #PLP-{{ section.id }} .plp-review-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+  }
+
+  #PLP-{{ section.id }} .plp-stars {
+    color: var(--accent-color);
+    font-size: 1.05rem;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+
+  #PLP-{{ section.id }} .plp-stars .plp-star-off { color: #d8d6d1; }
+
+  #PLP-{{ section.id }} .plp-review-text {
+    font-size: 0.95rem;
+    margin: 0 0 14px;
+    color: var(--plp-ink);
+  }
+
+  #PLP-{{ section.id }} .plp-review-name {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--plp-muted);
+  }
+
+  #PLP-{{ section.id }} .plp-carousel-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid var(--plp-line);
+    background: #fff;
+    color: var(--plp-ink);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+
+  #PLP-{{ section.id }} .plp-carousel-arrow:hover {
+    background: var(--accent-color);
+    color: #fff;
+  }
+
+  #PLP-{{ section.id }} .plp-arrow-prev { left: -8px; }
+  #PLP-{{ section.id }} .plp-arrow-next { right: -8px; }
+
+  #PLP-{{ section.id }} .plp-carousel-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  #PLP-{{ section.id }} .plp-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: none;
+    padding: 0;
+    background: #d8d6d1;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+
+  #PLP-{{ section.id }} .plp-dot.is-active {
+    background: var(--accent-color);
+    transform: scale(1.25);
+  }
+
+  /* ============================================================
+     3. PRODUCT DETAILS / TRUST
+  ============================================================ */
+  #PLP-{{ section.id }} .plp-details { padding: 56px 0; }
+
+  #PLP-{{ section.id }} .plp-info-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  #PLP-{{ section.id }} .plp-info-block {
+    background: #fff;
+    border: 1px solid var(--plp-line);
+    border-radius: var(--plp-radius);
+    padding: 26px;
+  }
+
+  #PLP-{{ section.id }} .plp-info-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  #PLP-{{ section.id }} .plp-info-title::before {
+    content: "";
+    width: 6px;
+    height: 22px;
+    border-radius: 3px;
+    background: var(--accent-color);
+    flex: 0 0 auto;
+  }
+
+  #PLP-{{ section.id }} .plp-info-body {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--plp-muted);
+  }
+
+  #PLP-{{ section.id }} .plp-lifestyle {
+    margin-top: 18px;
+    border-radius: var(--plp-radius);
+    overflow: hidden;
+    border: 1px solid var(--plp-line);
+    aspect-ratio: 16 / 9;
+    background: #ececec;
+  }
+
+  #PLP-{{ section.id }} .plp-lifestyle-caption {
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--plp-muted);
+    margin-top: 10px;
+  }
+
+  /* ============================================================
+     4. BOTTOM CTA
+  ============================================================ */
+  #PLP-{{ section.id }} .plp-bottom-cta {
+    padding: 56px 0 72px;
+    background: #fff;
+    border-top: 1px solid var(--plp-line);
+    text-align: center;
+  }
+
+  #PLP-{{ section.id }} .plp-bottom-cta .plp-cta-button { margin: 0 auto; }
+
+  #PLP-{{ section.id }} .plp-bottom-urgency {
+    margin-top: 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--accent-color);
+  }
+
+  /* ============================================================
+     DESKTOP
+  ============================================================ */
+  @media (min-width: 768px) {
+    #PLP-{{ section.id }} .plp-hero { padding: 64px 0 80px; }
+
+    #PLP-{{ section.id }} .plp-hero-grid {
+      grid-template-columns: 1.05fr 1fr;
+      gap: 56px;
+      align-items: center;
+    }
+
+    #PLP-{{ section.id }} .plp-review-card { flex-basis: calc((100% - 32px) / 3); }
+
+    #PLP-{{ section.id }} .plp-carousel-arrow { display: inline-flex; }
+
+    #PLP-{{ section.id }} .plp-info-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+
+<div id="PLP-{{ section.id }}">
+
+  <!-- ============================================================
+       1. HERO — above the fold
+  ============================================================= -->
+  <section class="plp-hero">
+    <div class="plp-container">
+      <div class="plp-hero-grid">
+
+        <!-- gallery -->
+        <div class="plp-gallery">
+          <div class="plp-main-image" data-plp-main>
+            {%- if section.settings.image_1 != blank -%}
+              <img src="{{ section.settings.image_1 | image_url: width: 1200 }}"
+                   alt="{{ section.settings.image_1.alt | escape | default: 'Product image 1' }}"
+                   width="1200" height="1200">
+            {%- else -%}
+              <div class="plp-placeholder">[PRODUCT IMAGE 1]</div>
+            {%- endif -%}
+          </div>
+
+          <div class="plp-thumbs" data-plp-thumbs>
+            {%- for i in (1..5) -%}
+              {%- assign image_key = 'image_' | append: i -%}
+              {%- assign image = section.settings[image_key] -%}
+              <button type="button"
+                      class="plp-thumb{% if forloop.first %} is-active{% endif %}"
+                      data-plp-thumb
+                      {% if image != blank %}data-plp-src="{{ image | image_url: width: 1200 }}"
+                      data-plp-alt="{{ image.alt | escape | default: 'Product image' }}"{% endif %}
+                      data-plp-label="[PRODUCT IMAGE {{ i }}]"
+                      aria-label="Show product image {{ i }}">
+                {%- if image != blank -%}
+                  <img src="{{ image | image_url: width: 300 }}" alt="" width="300" height="300" loading="lazy">
+                {%- else -%}
+                  <div class="plp-placeholder">[PRODUCT IMAGE {{ i }}]</div>
+                {%- endif -%}
+              </button>
+            {%- endfor -%}
+          </div>
+        </div>
+
+        <!-- copy + CTA -->
+        <div class="plp-hero-copy">
+          <h1 class="plp-headline">{{ section.settings.hero_headline }}</h1>
+          <p class="plp-subheadline">{{ section.settings.hero_subheadline }}</p>
+
+          <ul class="plp-benefits">
+            {%- for i in (1..5) -%}
+              {%- assign icon_key = 'benefit_icon_' | append: i -%}
+              {%- assign text_key = 'benefit_text_' | append: i -%}
+              {%- if section.settings[text_key] != blank -%}
+                <li class="plp-benefit">
+                  <span class="plp-benefit-icon" aria-hidden="true">{{ section.settings[icon_key] }}</span>
+                  <span>{{ section.settings[text_key] }}</span>
+                </li>
+              {%- endif -%}
+            {%- endfor -%}
+          </ul>
+
+          <!-- Shopify-connected add-to-cart form -->
+          <form method="post" action="{{ routes.cart_add_url | default: '/cart/add' }}" class="plp-cta-form">
+            {%- if variant_id != blank -%}
+              <input type="hidden" name="id" value="{{ variant_id }}">
+              <input type="hidden" name="quantity" value="1">
+              <button type="submit" class="plp-cta-button">{{ section.settings.cta_label }}</button>
+            {%- else -%}
+              <button type="button" class="plp-cta-button" disabled
+                      title="Select a product in the theme editor to activate this button">
+                {{ section.settings.cta_label }}
+              </button>
+            {%- endif -%}
+          </form>
+
+          {%- if section.settings.urgency_text != blank -%}
+            <p class="plp-urgency">
+              <span class="plp-urgency-dot" aria-hidden="true"></span>
+              {{ section.settings.urgency_text }}
+            </p>
+          {%- endif -%}
+
+          {%- if section.settings.viewers_enabled -%}
+            <p class="plp-viewers">
+              🔥 <span data-plp-viewers>24</span> people are viewing this right now
+            </p>
+          {%- endif -%}
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       2. SOCIAL PROOF — review carousel
+  ============================================================= -->
+  <section class="plp-reviews">
+    <div class="plp-container">
+      <h2 class="plp-section-heading">{{ section.settings.reviews_heading }}</h2>
+
+      <div class="plp-carousel-wrap">
+        <button type="button" class="plp-carousel-arrow plp-arrow-prev" data-plp-prev aria-label="Previous reviews">&#8592;</button>
+
+        <div class="plp-carousel" data-plp-carousel aria-label="Customer reviews">
+          {%- for i in (1..5) -%}
+            {%- assign name_key = 'review_name_' | append: i -%}
+            {%- assign rating_key = 'review_rating_' | append: i -%}
+            {%- assign text_key = 'review_text_' | append: i -%}
+            {%- assign rating = section.settings[rating_key] | default: 5 -%}
+            <article class="plp-review-card">
+              <div class="plp-stars" aria-label="{{ rating }} out of 5 stars">
+                {%- for star in (1..5) -%}
+                  {%- if star <= rating -%}★{%- else -%}<span class="plp-star-off">★</span>{%- endif -%}
+                {%- endfor -%}
+              </div>
+              <p class="plp-review-text">&ldquo;{{ section.settings[text_key] }}&rdquo;</p>
+              <p class="plp-review-name">— {{ section.settings[name_key] }}</p>
+            </article>
+          {%- endfor -%}
+        </div>
+
+        <button type="button" class="plp-carousel-arrow plp-arrow-next" data-plp-next aria-label="Next reviews">&#8594;</button>
+      </div>
+
+      <div class="plp-carousel-dots" data-plp-dots aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       3. PRODUCT DETAILS / TRUST
+  ============================================================= -->
+  <section class="plp-details">
+    <div class="plp-container">
+      <h2 class="plp-section-heading">{{ section.settings.details_heading }}</h2>
+
+      <div class="plp-info-grid">
+        <div class="plp-info-block">
+          <h3 class="plp-info-title">{{ section.settings.description_title }}</h3>
+          <p class="plp-info-body">{{ section.settings.description_body }}</p>
+        </div>
+        <div class="plp-info-block">
+          <h3 class="plp-info-title">{{ section.settings.how_title }}</h3>
+          <p class="plp-info-body">{{ section.settings.how_body }}</p>
+        </div>
+        <div class="plp-info-block">
+          <h3 class="plp-info-title">{{ section.settings.ingredients_title }}</h3>
+          <p class="plp-info-body">{{ section.settings.ingredients_body }}</p>
+        </div>
+        <div class="plp-info-block">
+          <h3 class="plp-info-title">{{ section.settings.guarantee_title }}</h3>
+          <p class="plp-info-body">{{ section.settings.guarantee_body }}</p>
+        </div>
+      </div>
+
+      <div class="plp-lifestyle">
+        {%- if section.settings.lifestyle_image != blank -%}
+          <img src="{{ section.settings.lifestyle_image | image_url: width: 1600 }}"
+               alt="{{ section.settings.lifestyle_image.alt | escape | default: 'Lifestyle image' }}"
+               width="1600" height="900" loading="lazy">
+        {%- else -%}
+          <div class="plp-placeholder">[BEFORE / AFTER — LIFESTYLE IMAGE]</div>
+        {%- endif -%}
+      </div>
+      {%- if section.settings.lifestyle_caption != blank -%}
+        <p class="plp-lifestyle-caption">{{ section.settings.lifestyle_caption }}</p>
+      {%- endif -%}
+    </div>
+  </section>
+
+  <!-- ============================================================
+       4. BOTTOM CTA
+  ============================================================= -->
+  <section class="plp-bottom-cta">
+    <div class="plp-container">
+      <h2 class="plp-section-heading">{{ section.settings.bottom_cta_heading }}</h2>
+
+      <form method="post" action="{{ routes.cart_add_url | default: '/cart/add' }}" class="plp-cta-form">
+        {%- if variant_id != blank -%}
+          <input type="hidden" name="id" value="{{ variant_id }}">
+          <input type="hidden" name="quantity" value="1">
+          <button type="submit" class="plp-cta-button">{{ section.settings.cta_label }}</button>
+        {%- else -%}
+          <button type="button" class="plp-cta-button" disabled
+                  title="Select a product in the theme editor to activate this button">
+            {{ section.settings.cta_label }}
+          </button>
+        {%- endif -%}
+      </form>
+
+      {%- if section.settings.bottom_urgency_text != blank -%}
+        <p class="plp-bottom-urgency">{{ section.settings.bottom_urgency_text }}</p>
+      {%- endif -%}
+    </div>
+  </section>
+
+</div>
+
+<script>
+  (function () {
+    var root = document.getElementById('PLP-{{ section.id }}');
+    if (!root) return;
+
+    /* ---------- gallery: thumbnail click swaps main image ---------- */
+    var main = root.querySelector('[data-plp-main]');
+    var thumbs = root.querySelectorAll('[data-plp-thumb]');
+
+    thumbs.forEach(function (thumb) {
+      thumb.addEventListener('click', function () {
+        thumbs.forEach(function (t) { t.classList.remove('is-active'); });
+        thumb.classList.add('is-active');
+
+        var src = thumb.getAttribute('data-plp-src');
+        if (src) {
+          var img = document.createElement('img');
+          img.src = src;
+          img.alt = thumb.getAttribute('data-plp-alt') || '';
+          img.width = 1200;
+          img.height = 1200;
+          main.replaceChildren(img);
+        } else {
+          var ph = document.createElement('div');
+          ph.className = 'plp-placeholder';
+          ph.textContent = thumb.getAttribute('data-plp-label') || '[PRODUCT IMAGE]';
+          main.replaceChildren(ph);
+        }
+      });
+    });
+
+    /* ---------- reviews carousel: arrows, dots, native touch swipe ---------- */
+    var carousel = root.querySelector('[data-plp-carousel]');
+    var cards = carousel ? carousel.querySelectorAll('.plp-review-card') : [];
+    var prevBtn = root.querySelector('[data-plp-prev]');
+    var nextBtn = root.querySelector('[data-plp-next]');
+    var dotsWrap = root.querySelector('[data-plp-dots]');
+
+    if (carousel && cards.length) {
+      function cardStep() {
+        var gap = parseFloat(getComputedStyle(carousel).columnGap) || 16;
+        return cards[0].getBoundingClientRect().width + gap;
+      }
+
+      prevBtn.addEventListener('click', function () {
+        carousel.scrollBy({ left: -cardStep(), behavior: 'smooth' });
+      });
+      nextBtn.addEventListener('click', function () {
+        carousel.scrollBy({ left: cardStep(), behavior: 'smooth' });
+      });
+
+      /* dots */
+      var dots = [];
+      cards.forEach(function (_, i) {
+        var dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'plp-dot' + (i === 0 ? ' is-active' : '');
+        dot.addEventListener('click', function () {
+          carousel.scrollTo({ left: cardStep() * i, behavior: 'smooth' });
+        });
+        dotsWrap.appendChild(dot);
+        dots.push(dot);
+      });
+
+      var ticking = false;
+      carousel.addEventListener('scroll', function () {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(function () {
+          var index = Math.round(carousel.scrollLeft / cardStep());
+          index = Math.max(0, Math.min(index, dots.length - 1));
+          dots.forEach(function (d, i) { d.classList.toggle('is-active', i === index); });
+          ticking = false;
+        });
+      }, { passive: true });
+    }
+
+    /* ---------- urgency: gently varying "people viewing" counter ---------- */
+    var viewers = root.querySelector('[data-plp-viewers]');
+    if (viewers) {
+      var count = 18 + Math.floor(Math.random() * 14); /* 18-31 */
+      viewers.textContent = count;
+      setInterval(function () {
+        count = Math.max(12, Math.min(38, count + (Math.random() < 0.5 ? -1 : 1)));
+        viewers.textContent = count;
+      }, 4000);
+    }
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Product Landing Page",
+  "tag": "section",
+  "settings": [
+    { "type": "header", "content": "General" },
+    {
+      "type": "product",
+      "id": "product",
+      "label": "Product (powers both Add to Cart buttons)"
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "Accent color (--accent-color)",
+      "default": "#e94f37"
+    },
+
+    { "type": "header", "content": "Hero — headline & copy" },
+    {
+      "type": "text",
+      "id": "hero_headline",
+      "label": "Headline",
+      "default": "[YOUR BOLD PRODUCT HEADLINE HERE]"
+    },
+    {
+      "type": "text",
+      "id": "hero_subheadline",
+      "label": "Subheadline",
+      "default": "[Supporting subheadline — the one-sentence promise your product makes]"
+    },
+
+    { "type": "header", "content": "Hero — gallery images" },
+    { "type": "image_picker", "id": "image_1", "label": "Product image 1 (main)" },
+    { "type": "image_picker", "id": "image_2", "label": "Product image 2" },
+    { "type": "image_picker", "id": "image_3", "label": "Product image 3" },
+    { "type": "image_picker", "id": "image_4", "label": "Product image 4" },
+    { "type": "image_picker", "id": "image_5", "label": "Product image 5" },
+
+    { "type": "header", "content": "Hero — benefit badges" },
+    { "type": "text", "id": "benefit_icon_1", "label": "Benefit 1 icon (emoji/symbol)", "default": "✓" },
+    { "type": "text", "id": "benefit_text_1", "label": "Benefit 1 text", "default": "[BENEFIT 1]" },
+    { "type": "text", "id": "benefit_icon_2", "label": "Benefit 2 icon (emoji/symbol)", "default": "✓" },
+    { "type": "text", "id": "benefit_text_2", "label": "Benefit 2 text", "default": "[BENEFIT 2]" },
+    { "type": "text", "id": "benefit_icon_3", "label": "Benefit 3 icon (emoji/symbol)", "default": "✓" },
+    { "type": "text", "id": "benefit_text_3", "label": "Benefit 3 text", "default": "[BENEFIT 3]" },
+    { "type": "text", "id": "benefit_icon_4", "label": "Benefit 4 icon (emoji/symbol)", "default": "✓" },
+    { "type": "text", "id": "benefit_text_4", "label": "Benefit 4 text", "default": "[BENEFIT 4]" },
+    { "type": "text", "id": "benefit_icon_5", "label": "Benefit 5 icon (emoji/symbol)", "default": "✓" },
+    { "type": "text", "id": "benefit_text_5", "label": "Benefit 5 text", "default": "[BENEFIT 5]" },
+
+    { "type": "header", "content": "Hero — CTA & urgency" },
+    {
+      "type": "text",
+      "id": "cta_label",
+      "label": "CTA button label (both buttons)",
+      "default": "[ADD TO CART]"
+    },
+    {
+      "type": "text",
+      "id": "urgency_text",
+      "label": "Urgency line under hero CTA",
+      "default": "[Only 7 left in stock — order before midnight]"
+    },
+    {
+      "type": "checkbox",
+      "id": "viewers_enabled",
+      "label": "Show \"people viewing now\" counter",
+      "default": true
+    },
+
+    { "type": "header", "content": "Reviews carousel" },
+    {
+      "type": "text",
+      "id": "reviews_heading",
+      "label": "Reviews heading",
+      "default": "What customers are saying"
+    },
+    { "type": "text", "id": "review_name_1", "label": "Review 1 — name", "default": "[REVIEWER NAME 1]" },
+    { "type": "range", "id": "review_rating_1", "label": "Review 1 — stars", "min": 1, "max": 5, "step": 1, "default": 5 },
+    { "type": "textarea", "id": "review_text_1", "label": "Review 1 — text", "default": "[REVIEW TEXT 1 — a short, specific customer quote about results]" },
+    { "type": "text", "id": "review_name_2", "label": "Review 2 — name", "default": "[REVIEWER NAME 2]" },
+    { "type": "range", "id": "review_rating_2", "label": "Review 2 — stars", "min": 1, "max": 5, "step": 1, "default": 5 },
+    { "type": "textarea", "id": "review_text_2", "label": "Review 2 — text", "default": "[REVIEW TEXT 2 — a short, specific customer quote about results]" },
+    { "type": "text", "id": "review_name_3", "label": "Review 3 — name", "default": "[REVIEWER NAME 3]" },
+    { "type": "range", "id": "review_rating_3", "label": "Review 3 — stars", "min": 1, "max": 5, "step": 1, "default": 5 },
+    { "type": "textarea", "id": "review_text_3", "label": "Review 3 — text", "default": "[REVIEW TEXT 3 — a short, specific customer quote about results]" },
+    { "type": "text", "id": "review_name_4", "label": "Review 4 — name", "default": "[REVIEWER NAME 4]" },
+    { "type": "range", "id": "review_rating_4", "label": "Review 4 — stars", "min": 1, "max": 5, "step": 1, "default": 4 },
+    { "type": "textarea", "id": "review_text_4", "label": "Review 4 — text", "default": "[REVIEW TEXT 4 — a short, specific customer quote about results]" },
+    { "type": "text", "id": "review_name_5", "label": "Review 5 — name", "default": "[REVIEWER NAME 5]" },
+    { "type": "range", "id": "review_rating_5", "label": "Review 5 — stars", "min": 1, "max": 5, "step": 1, "default": 5 },
+    { "type": "textarea", "id": "review_text_5", "label": "Review 5 — text", "default": "[REVIEW TEXT 5 — a short, specific customer quote about results]" },
+
+    { "type": "header", "content": "Product details / trust blocks" },
+    {
+      "type": "text",
+      "id": "details_heading",
+      "label": "Details section heading",
+      "default": "Everything you need to know"
+    },
+    { "type": "text", "id": "description_title", "label": "Block 1 — title", "default": "Product description" },
+    { "type": "textarea", "id": "description_body", "label": "Block 1 — body", "default": "[PRODUCT DESCRIPTION — what it is, who it's for, and the core outcome it delivers]" },
+    { "type": "text", "id": "how_title", "label": "Block 2 — title", "default": "How it works" },
+    { "type": "textarea", "id": "how_body", "label": "Block 2 — body", "default": "[HOW IT WORKS — 2-3 sentences explaining the mechanism or steps to use it]" },
+    { "type": "text", "id": "ingredients_title", "label": "Block 3 — title", "default": "Ingredients / materials" },
+    { "type": "textarea", "id": "ingredients_body", "label": "Block 3 — body", "default": "[INGREDIENTS OR MATERIALS — what it's made of and why that matters]" },
+    { "type": "text", "id": "guarantee_title", "label": "Block 4 — title", "default": "Guarantee & returns" },
+    { "type": "textarea", "id": "guarantee_body", "label": "Block 4 — body", "default": "[GUARANTEE / RETURN POLICY — e.g. 30-day money-back guarantee, free returns]" },
+    { "type": "image_picker", "id": "lifestyle_image", "label": "Before/after or lifestyle image" },
+    {
+      "type": "text",
+      "id": "lifestyle_caption",
+      "label": "Lifestyle image caption",
+      "default": "[Caption — e.g. Real results after 30 days]"
+    },
+
+    { "type": "header", "content": "Bottom CTA" },
+    {
+      "type": "text",
+      "id": "bottom_cta_heading",
+      "label": "Bottom CTA heading",
+      "default": "Ready to try it risk-free?"
+    },
+    {
+      "type": "text",
+      "id": "bottom_urgency_text",
+      "label": "Urgency/value line under bottom CTA",
+      "default": "[Free shipping today — 30-day money-back guarantee]"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Product Landing Page"
+    }
+  ]
+}
+{% endschema %}
