@@ -1,0 +1,16 @@
+{
+  "sections": {
+    "hero": {
+      "type": "rich-text",
+      "settings": {
+        "heading": "Every recovery counts.",
+        "text": "<p>Sleep, readiness and heart rate on one finger. No screen, no charging anxiety, no noise.</p>",
+        "align": "center",
+        "button_label": "Shop the ring"
+      }
+    }
+  },
+  "order": [
+    "hero"
+  ]
+}

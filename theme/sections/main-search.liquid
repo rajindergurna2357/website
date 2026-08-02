@@ -1,0 +1,24 @@
+<div class="wrap page-block">
+  <h1 class="page-title">Search</h1>
+  <form action="{{ routes.search_url }}" method="get" role="search" class="field">
+    <input type="search" name="q" value="{{ search.terms | escape }}" placeholder="Search products" aria-label="Search">
+  </form>
+
+  {%- if search.performed -%}
+    <p class="rte" style="margin-bottom:18px">{{ search.results_count }} result(s)</p>
+    <div class="grid-products">
+      {%- for item in search.results -%}
+        <a class="card-product" href="{{ item.url }}">
+          {%- if item.featured_image -%}
+            <img src="{{ item.featured_image | image_url: width: 500 }}" alt="" width="500" height="500" loading="lazy">
+          {%- endif -%}
+          <div class="card-product__title">{{ item.title }}</div>
+        </a>
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
+</div>
+
+{% schema %}
+{ "name": "Search", "settings": [] }
+{% endschema %}

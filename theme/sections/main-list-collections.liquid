@@ -1,0 +1,19 @@
+<div class="wrap page-block">
+  <h1 class="page-title">Collections</h1>
+  <div class="grid-products">
+    {%- for collection in collections -%}
+      <a class="card-product" href="{{ collection.url }}">
+        {%- if collection.featured_image -%}
+          <img src="{{ collection.featured_image | image_url: width: 500 }}" alt="" width="500" height="500" loading="lazy">
+        {%- else -%}
+          {{ 'collection-1' | placeholder_svg_tag }}
+        {%- endif -%}
+        <div class="card-product__title">{{ collection.title }}</div>
+      </a>
+    {%- endfor -%}
+  </div>
+</div>
+
+{% schema %}
+{ "name": "Collections list", "settings": [] }
+{% endschema %}

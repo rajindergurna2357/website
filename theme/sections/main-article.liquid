@@ -1,0 +1,12 @@
+<div class="wrap page-block" style="max-width:760px">
+  <h1 class="page-title">{{ article.title }}</h1>
+  <div style="font-size:13px;color:var(--muted);margin-bottom:18px">{{ article.published_at | date: '%d %B %Y' }}</div>
+  {%- if article.image -%}
+    <img src="{{ article.image | image_url: width: 1200 }}" alt="{{ article.image.alt | escape }}" loading="lazy" style="border-radius:12px">
+  {%- endif -%}
+  <div class="rte" style="margin-top:18px">{{ article.content }}</div>
+</div>
+
+{% schema %}
+{ "name": "Article", "settings": [] }
+{% endschema %}
