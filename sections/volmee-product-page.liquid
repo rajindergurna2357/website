@@ -100,11 +100,12 @@
   # Product Reviews all write these) and fall back to the section settings.
   assign mf_rating = pdp_product.metafields.reviews.rating.value
   assign mf_count = pdp_product.metafields.reviews.rating_count.value
-  assign star_rating = section.settings.rating_value
-  assign star_count = section.settings.rating_count
-  if mf_rating and mf_count and mf_count > 0
+  assign star_rating = section.settings.rating_value | default: 0
+  assign star_count = section.settings.rating_count | default: 0
+  assign mf_count_num = mf_count | default: 0
+  if mf_rating and mf_count_num > 0
     assign star_rating = mf_rating.rating | round: 1
-    assign star_count = mf_count
+    assign star_count = mf_count_num
   endif
   assign star_filled = star_rating | round
 -%}
@@ -122,6 +123,7 @@
     --pdp-muted: {{ section.settings.muted_color | default: '#6f6a63' }};
     --pdp-line: {{ section.settings.border_color | default: '#e6e1d8' }};
     --pdp-save: {{ section.settings.save_color | default: '#c8102e' }};
+    --pdp-gift: {{ section.settings.gift_color | default: '#1f7a4d' }};
     --pdp-radius: {{ section.settings.corner_radius }}px;
     --pdp-gap: 14px;
     --pdp-maxw: {{ section.settings.max_width }}px;
@@ -299,6 +301,13 @@
     font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
   }
   #shopify-section-{{ uid }} .pdp-opt[data-available="false"] { opacity: .45; cursor: not-allowed; }
+  /* Free-gift / bonus line inside a bundle card. */
+  #shopify-section-{{ uid }} .pdp-opt-gift {
+    grid-column: 2 / -1; display: flex; align-items: center; gap: 7px;
+    margin-top: 2px; font-size: 12.5px; font-weight: 600;
+    color: var(--pdp-gift);
+  }
+  #shopify-section-{{ uid }} .pdp-opt-gift .pdp-ico { width: 15px; height: 15px; }
 
   /* ---- 4. CTA ---- */
   #shopify-section-{{ uid }} .pdp-cta {
@@ -491,6 +500,8 @@
   <symbol id="{{ sp }}lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="{{ sp }}shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 5.5v6c0 5 3.2 8.5 7.5 10 4.3-1.5 7.5-5 7.5-10v-6z"/><path d="m9 12 2 2 4-4"/></symbol>
   <symbol id="{{ sp }}refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5V8h-4.5"/></symbol>
+  <symbol id="{{ sp }}gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8.5" width="18" height="12.5" rx="2"/><path d="M2 8.5h20M12 8.5V21"/><path d="M12 8.5S10.5 3 8 3a2.5 2.5 0 0 0 0 5.5zM12 8.5S13.5 3 16 3a2.5 2.5 0 0 1 0 5.5z"/></symbol>
+  <symbol id="{{ sp }}book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h6a3 3 0 0 1 3 3V21a2.5 2.5 0 0 0-2.5-2.5H4z"/><path d="M20 4.5h-6a3 3 0 0 0-3 3V21a2.5 2.5 0 0 1 2.5-2.5H20z"/></symbol>
   <symbol id="{{ sp }}check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></symbol>
   <symbol id="{{ sp }}star" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.4 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.4l1.2-6.5-4.8-4.6 6.6-.9z"/></symbol>
   <symbol id="{{ sp }}chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></symbol>
@@ -650,8 +661,9 @@
                     assign line_qty = 1
                     assign net = b_variant.price
                     assign gross = baseline_unit_price | times: units
-                    if b_variant.compare_at_price > b_variant.price
-                      assign gross = b_variant.compare_at_price
+                    assign b_compare = b_variant.compare_at_price | default: 0
+                    if b_compare > b_variant.price
+                      assign gross = b_compare
                     endif
                     assign is_available = b_variant.available
                   else
@@ -663,8 +675,9 @@
                     assign line_variant_id = pdp_variant.id
                     assign line_qty = units
                     assign unit_ref = pdp_variant.price
-                    if pdp_variant.compare_at_price > pdp_variant.price
-                      assign unit_ref = pdp_variant.compare_at_price
+                    assign base_compare = pdp_variant.compare_at_price | default: 0
+                    if base_compare > pdp_variant.price
+                      assign unit_ref = base_compare
                     endif
                     assign gross = unit_ref | times: units
                     assign subtotal = pdp_variant.price | times: units
@@ -738,6 +751,16 @@
                       <span class="pdp-opt-unit">{{ unit_price | money }} each</span>
                     {%- endif -%}
                   </span>
+
+                  {%- comment -%} capture makes the empty test reliable for an unset setting {%- endcomment -%}
+                  {%- capture gift_text -%}{{ block.settings.gift }}{%- endcapture -%}
+                  {%- assign gift_text = gift_text | strip -%}
+                  {%- if gift_text != blank -%}
+                    <span class="pdp-opt-gift">
+                      <svg class="pdp-ico" aria-hidden="true"><use href="#{{ sp }}{{ block.settings.gift_icon }}"/></svg>
+                      <span>{{ gift_text }}</span>
+                    </span>
+                  {%- endif -%}
 
                   {%- if block.settings.is_hero and block.settings.badge != blank -%}
                     <span class="pdp-badge">{{ block.settings.badge }}</span>
@@ -1367,6 +1390,7 @@
     { "type": "color", "id": "muted_color", "label": "Muted text", "default": "#6f6a63" },
     { "type": "color", "id": "border_color", "label": "Borders", "default": "#e6e1d8" },
     { "type": "color", "id": "save_color", "label": "Savings", "default": "#c8102e" },
+    { "type": "color", "id": "gift_color", "label": "Free gift line", "default": "#1f7a4d" },
     { "type": "select", "id": "heading_font", "label": "Heading font", "default": "serif",
       "options": [
         { "value": "serif", "label": "Serif" },
@@ -1415,6 +1439,15 @@
           "info": "Variants mode only. Products → the variant → copy the variant= number from the browser URL." },
         { "type": "range", "id": "discount_percent", "label": "Discount %", "min": 0, "max": 60, "step": 1, "default": 0,
           "info": "Quantity mode only. Must match your Shopify automatic volume discount exactly." },
+        { "type": "text", "id": "gift", "label": "Free gift line",
+          "info": "Shown in green inside the card, e.g. \"+ FREE health routine eBook\". Leave empty for no gift line." },
+        { "type": "select", "id": "gift_icon", "label": "Gift icon", "default": "gift",
+          "options": [
+            { "value": "gift", "label": "Gift" },
+            { "value": "book", "label": "eBook" },
+            { "value": "check", "label": "Check" },
+            { "value": "bolt", "label": "Bolt" }
+          ] },
         { "type": "checkbox", "id": "is_hero", "label": "Pre-select and highlight", "default": false },
         { "type": "text", "id": "badge", "label": "Badge text", "default": "Most popular" }
       ]
@@ -1489,9 +1522,9 @@
         { "type": "usp", "settings": { "icon": "battery", "text": "7-day battery" } },
         { "type": "usp", "settings": { "icon": "chart", "text": "Recovery insights" } },
 
-        { "type": "bundle", "settings": { "label": "Buy 1", "units": 1, "note": "Try it out", "discount_percent": 0, "is_hero": false } },
-        { "type": "bundle", "settings": { "label": "Buy 2", "units": 2, "note": "One for your partner", "discount_percent": 15, "is_hero": true, "badge": "Most popular" } },
-        { "type": "bundle", "settings": { "label": "Buy 3", "units": 3, "note": "Best value per ring", "discount_percent": 25, "is_hero": false } },
+        { "type": "bundle", "settings": { "label": "Buy 1", "units": 1, "note": "One ring", "discount_percent": 0, "is_hero": false } },
+        { "type": "bundle", "settings": { "label": "Buy 2", "units": 2, "note": "One for your partner", "gift": "+ FREE health routine eBook", "gift_icon": "book", "discount_percent": 0, "is_hero": false } },
+        { "type": "bundle", "settings": { "label": "Buy 2, get 1 free", "units": 3, "note": "Three rings, pay for two", "gift": "+ FREE eBook and an extra 10% off", "gift_icon": "gift", "discount_percent": 40, "is_hero": true, "badge": "Best value" } },
 
         { "type": "trust", "settings": { "icon": "truck", "title": "Free shipping", "text": "On every order" } },
         { "type": "trust", "settings": { "icon": "lock", "title": "Secure checkout", "text": "256-bit encrypted" } },

@@ -1,0 +1,48 @@
+{%- comment -%}
+  Fallback product template. Products using the "volmee" template render the
+  conversion page instead; this is the plain layout for everything else.
+{%- endcomment -%}
+<div class="wrap product-simple">
+  <div>
+    {%- if product.featured_image -%}
+      <img src="{{ product.featured_image | image_url: width: 900 }}"
+           alt="{{ product.featured_image.alt | escape }}"
+           width="{{ product.featured_image.width }}"
+           height="{{ product.featured_image.height }}" loading="eager">
+    {%- else -%}
+      {{ 'product-1' | placeholder_svg_tag }}
+    {%- endif -%}
+  </div>
+
+  <div>
+    <h1 class="page-title">{{ product.title }}</h1>
+    <p style="font-size:20px;font-weight:700">{{ product.price | money }}</p>
+
+    {%- form 'product', product -%}
+      {%- if product.variants.size > 1 -%}
+        <label class="field">
+          <span>Option</span>
+          <select name="id">
+            {%- for variant in product.variants -%}
+              <option value="{{ variant.id }}" {% unless variant.available %}disabled{% endunless %}>
+                {{ variant.title }} &mdash; {{ variant.price | money }}
+              </option>
+            {%- endfor -%}
+          </select>
+        </label>
+      {%- else -%}
+        <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+      {%- endif -%}
+      <input type="hidden" name="quantity" value="1">
+      <button type="submit" class="btn" {% unless product.available %}disabled{% endunless %}>
+        {% if product.available %}Add to cart{% else %}Sold out{% endif %}
+      </button>
+    {%- endform -%}
+
+    <div class="rte" style="margin-top:22px">{{ product.description }}</div>
+  </div>
+</div>
+
+{% schema %}
+{ "name": "Product", "settings": [] }
+{% endschema %}

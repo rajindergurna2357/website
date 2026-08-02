@@ -1,0 +1,11 @@
+<div class="wrap page-block">
+  <h1 class="page-title">Order {{ order.name }}</h1>
+  <table class="cart-table">
+    <tbody>
+      {%- for line in order.line_items -%}
+        <tr><td>{{ line.title }}</td><td>{{ line.quantity }}</td><td>{{ line.final_line_price | money }}</td></tr>
+      {%- endfor -%}
+    </tbody>
+  </table>
+  <p class="rte" style="margin-top:16px"><strong>Total {{ order.total_price | money }}</strong></p>
+</div>

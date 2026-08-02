@@ -1,0 +1,22 @@
+{
+  "type": "header",
+  "name": "Header",
+  "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "Free express shipping on every order"
+      }
+    },
+    "header": {
+      "type": "header",
+      "settings": {
+        "logo_text": "Volmee"
+      }
+    }
+  },
+  "order": [
+    "announcement",
+    "header"
+  ]
+}

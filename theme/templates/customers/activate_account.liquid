@@ -1,0 +1,9 @@
+<div class="wrap page-block" style="max-width:420px">
+  <h1 class="page-title">Activate account</h1>
+  {%- form 'activate_customer_password' -%}
+    {{ form.errors | default_errors }}
+    <label class="field"><span>Password</span><input type="password" name="customer[password]"></label>
+    <label class="field"><span>Confirm</span><input type="password" name="customer[password_confirmation]"></label>
+    <button type="submit" class="btn">Activate</button>
+  {%- endform -%}
+</div>

@@ -1,0 +1,10 @@
+<div class="wrap page-block" style="max-width:420px">
+  <h1 class="page-title">Login</h1>
+  {%- form 'customer_login' -%}
+    {{ form.errors | default_errors }}
+    <label class="field"><span>Email</span><input type="email" name="customer[email]"></label>
+    <label class="field"><span>Password</span><input type="password" name="customer[password]"></label>
+    <button type="submit" class="btn">Sign in</button>
+  {%- endform -%}
+  <p style="margin-top:14px"><a href="{{ routes.account_register_url }}">Create an account</a></p>
+</div>

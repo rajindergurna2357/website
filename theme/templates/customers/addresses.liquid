@@ -1,0 +1,7 @@
+<div class="wrap page-block">
+  <h1 class="page-title">Addresses</h1>
+  {%- for address in customer.addresses -%}
+    <p class="rte">{{ address | format_address }}</p>
+  {%- endfor -%}
+  <p><a href="{{ routes.account_url }}">Back to account</a></p>
+</div>
