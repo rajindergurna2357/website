@@ -1,0 +1,1521 @@
+{%- comment -%}
+==============================================================================
+  VOLMEE PRODUCT PAGE — high-conversion PDP section (Online Store 2.0)
+==============================================================================
+  Drop this file into your theme as:  sections/volmee-product-page.liquid
+  Then: Online Store → Customize → Add section → "Volmee Product Page".
+
+  Self-contained. No apps, no theme dependencies, no external CSS or JS.
+  Every string, price rule, icon and badge is editable in the theme editor.
+
+  ---------------------------------------------------------------------------
+  PAGE ORDER (do not reorder without testing on a 375px viewport)
+  ---------------------------------------------------------------------------
+  ABOVE THE FOLD          1. Product image + title
+                          2. Four USPs (icon + text chips)
+                          3. Bundle radio selector (Buy 1 / 2 / 3)
+                          4. Primary CTA
+                          5. Payment method icons
+                          6. Three trust badges side-by-side
+  BELOW THE FOLD          7. Reviews carousel (swipe / arrows / dots)
+                          8. Description, features, specs, FAQ
+
+  ---------------------------------------------------------------------------
+  BUNDLE MODE — set this first, in the section settings
+  ---------------------------------------------------------------------------
+  "Variants"  (recommended) Each bundle is a real Shopify variant with its own
+              price. Paste the variant ID into each bundle block. The price on
+              the page IS the price at checkout — no discount layer, nothing to
+              drift. Find an ID at Products → variant → the `variant=` number
+              in the browser URL.
+
+  "Quantity"  One variant. The radio sets quantity to 1/2/3 and a Shopify
+              AUTOMATIC volume discount applies the saving at checkout. Fast to
+              launch, but the discount % in each block MUST match the discount
+              rule in Shopify → Discounts, or the page shows one number and the
+              checkout charges another.
+
+  Prices are always read from Shopify (variant.price), never typed into the
+  theme editor, so a price change in admin can never leave a stale number here.
+
+  ---------------------------------------------------------------------------
+  WHERE TO CUSTOMIZE
+  ---------------------------------------------------------------------------
+  Colors / radius / fonts   → section settings, or the CSS variables in the
+                              style block below (search "DESIGN TOKENS").
+  Icons                     → the SVG sprite below (search "ICON SPRITE").
+                              Add a <symbol> then add its name to the "icon"
+                              select options in the schema at the bottom.
+  Copy                      → theme editor. Nothing is hardcoded.
+==============================================================================
+{%- endcomment -%}
+
+{%- liquid
+  assign uid = section.id
+
+  # Product resolution: use the picker if set, else the template's product.
+  assign pdp_product = product
+  if section.settings.product
+    assign pdp_product = section.settings.product
+  endif
+
+  assign has_product = false
+  if pdp_product.id
+    assign has_product = true
+  endif
+
+  assign pdp_variant = pdp_product.selected_or_first_available_variant
+  assign bundle_mode = section.settings.bundle_mode
+
+  # Baseline single-unit price. Used for strike-through and savings maths so
+  # "Save 33%" is always measured against buying one at a time.
+  assign baseline_unit_price = 0
+  for b in section.blocks
+    unless b.type == 'bundle'
+      continue
+    endunless
+    assign u = b.settings.units | plus: 0
+    unless u == 1
+      continue
+    endunless
+    if bundle_mode == 'variant' and b.settings.variant_id != blank
+      assign tid = b.settings.variant_id | strip
+      for v in pdp_product.variants
+        assign vid = v.id | append: ''
+        if vid == tid
+          assign baseline_unit_price = v.price
+          break
+        endif
+      endfor
+    else
+      assign baseline_unit_price = pdp_variant.price
+    endif
+    break
+  endfor
+  if baseline_unit_price == 0
+    assign baseline_unit_price = pdp_variant.price
+  endif
+
+  # Star rating: prefer the standard review metafields (Judge.me, Loox, Shopify
+  # Product Reviews all write these) and fall back to the section settings.
+  assign mf_rating = pdp_product.metafields.reviews.rating.value
+  assign mf_count = pdp_product.metafields.reviews.rating_count.value
+  assign star_rating = section.settings.rating_value
+  assign star_count = section.settings.rating_count
+  if mf_rating and mf_count and mf_count > 0
+    assign star_rating = mf_rating.rating | round: 1
+    assign star_count = mf_count
+  endif
+  assign star_filled = star_rating | round
+-%}
+
+{% style %}
+  /* ======================================================================
+     DESIGN TOKENS — everything visual hangs off these.
+     ====================================================================== */
+  #shopify-section-{{ uid }} {
+    --pdp-accent: {{ section.settings.accent_color | default: '#111111' }};
+    --pdp-accent-ink: {{ section.settings.accent_text_color | default: '#ffffff' }};
+    --pdp-bg: {{ section.settings.bg_color | default: '#ffffff' }};
+    --pdp-surface: {{ section.settings.surface_color | default: '#faf7f2' }};
+    --pdp-ink: {{ section.settings.text_color | default: '#14110f' }};
+    --pdp-muted: {{ section.settings.muted_color | default: '#6f6a63' }};
+    --pdp-line: {{ section.settings.border_color | default: '#e6e1d8' }};
+    --pdp-save: {{ section.settings.save_color | default: '#c8102e' }};
+    --pdp-radius: {{ section.settings.corner_radius }}px;
+    --pdp-gap: 14px;
+    --pdp-maxw: {{ section.settings.max_width }}px;
+    --pdp-display: {% case section.settings.heading_font %}{% when 'serif' %}ui-serif, Georgia, 'Times New Roman', serif{% when 'sans' %}-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif{% else %}inherit{% endcase %};
+  }
+
+  /* Reset only inside our own tree — never leaks into the host theme. */
+  #shopify-section-{{ uid }} .pdp * { box-sizing: border-box; }
+  #shopify-section-{{ uid }} .pdp {
+    background: var(--pdp-bg);
+    color: var(--pdp-ink);
+    font-size: 16px;
+    line-height: 1.5;
+    padding: 18px 16px 40px;
+    -webkit-font-smoothing: antialiased;
+  }
+  #shopify-section-{{ uid }} .pdp-wrap { max-width: var(--pdp-maxw); margin: 0 auto; }
+  #shopify-section-{{ uid }} .pdp h1,
+  #shopify-section-{{ uid }} .pdp h2,
+  #shopify-section-{{ uid }} .pdp h3 { font-family: var(--pdp-display); margin: 0; font-weight: 600; }
+  #shopify-section-{{ uid }} .pdp p { margin: 0; }
+  #shopify-section-{{ uid }} .pdp svg { display: block; }
+  #shopify-section-{{ uid }} .pdp :focus-visible {
+    outline: 2px solid var(--pdp-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  #shopify-section-{{ uid }} .pdp-ico { width: 18px; height: 18px; flex: 0 0 auto; }
+
+  /* ======================================================================
+     ABOVE THE FOLD
+     Mobile-first single column; two columns from 900px.
+     ====================================================================== */
+  #shopify-section-{{ uid }} .pdp-top { display: grid; gap: 20px; }
+  @media (min-width: 900px) {
+    #shopify-section-{{ uid }} .pdp-top {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 44px;
+      align-items: start;
+    }
+    #shopify-section-{{ uid }} .pdp-media { position: sticky; top: 16px; }
+  }
+
+  /* ---- Gallery ---- */
+  #shopify-section-{{ uid }} .pdp-hero {
+    background: var(--pdp-surface);
+    border-radius: var(--pdp-radius);
+    overflow: hidden;
+    /* Shorter on phones so the offer sits higher in the fold. */
+    aspect-ratio: 4 / 3;
+  }
+  @media (min-width: 900px) {
+    #shopify-section-{{ uid }} .pdp-hero { aspect-ratio: 1 / 1; }
+  }
+  #shopify-section-{{ uid }} .pdp-hero img,
+  #shopify-section-{{ uid }} .pdp-hero svg {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  #shopify-section-{{ uid }} .pdp-thumbs {
+    display: flex; gap: 8px; margin-top: 8px;
+    overflow-x: auto; scroll-snap-type: x mandatory;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  #shopify-section-{{ uid }} .pdp-thumbs::-webkit-scrollbar { display: none; }
+  #shopify-section-{{ uid }} .pdp-thumb {
+    flex: 0 0 66px; height: 66px; padding: 0; scroll-snap-align: start;
+    border: 1px solid var(--pdp-line); border-radius: 10px;
+    background: var(--pdp-surface); overflow: hidden; cursor: pointer;
+  }
+  #shopify-section-{{ uid }} .pdp-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  #shopify-section-{{ uid }} .pdp-thumb[aria-current="true"] { border-color: var(--pdp-accent); border-width: 2px; }
+
+  /* ---- Rating pill + title ---- */
+  #shopify-section-{{ uid }} .pdp-ratingbar {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--pdp-muted); margin-bottom: 10px;
+  }
+  #shopify-section-{{ uid }} .pdp-stars { display: inline-flex; gap: 2px; color: #f5a623; }
+  #shopify-section-{{ uid }} .pdp-stars .pdp-ico { width: 15px; height: 15px; }
+  #shopify-section-{{ uid }} .pdp-star-off { color: var(--pdp-line); }
+  #shopify-section-{{ uid }} .pdp-title {
+    font-size: clamp(26px, 6.2vw, 40px); line-height: 1.1; letter-spacing: -0.02em;
+  }
+  #shopify-section-{{ uid }} .pdp-sub {
+    margin-top: 8px; color: var(--pdp-muted); font-size: 15px;
+  }
+
+  /* ---- 2. USPs ---- */
+  #shopify-section-{{ uid }} .pdp-usps {
+    list-style: none; margin: 16px 0 0; padding: 0;
+    display: grid; gap: 8px; grid-template-columns: 1fr 1fr;
+  }
+  @media (max-width: 359px) { #shopify-section-{{ uid }} .pdp-usps { grid-template-columns: 1fr; } }
+  #shopify-section-{{ uid }} .pdp-usp {
+    display: flex; align-items: center; gap: 9px;
+    background: var(--pdp-surface); border: 1px solid var(--pdp-line);
+    border-radius: 999px; padding: 9px 14px;
+    font-size: 13.5px; font-weight: 500; line-height: 1.25;
+  }
+  #shopify-section-{{ uid }} .pdp-usp .pdp-ico { color: var(--pdp-accent); }
+
+  /* ---- 3. Bundle selector ---- */
+  #shopify-section-{{ uid }} .pdp-buy { margin-top: 20px; }
+  #shopify-section-{{ uid }} .pdp-buy-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 10px; margin-bottom: 10px;
+  }
+  #shopify-section-{{ uid }} .pdp-buy-label {
+    font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--pdp-muted);
+  }
+  #shopify-section-{{ uid }} .pdp-live-price { font-size: 20px; font-weight: 700; }
+  #shopify-section-{{ uid }} .pdp-live-was {
+    font-size: 14px; color: var(--pdp-muted); text-decoration: line-through; margin-left: 6px;
+  }
+  #shopify-section-{{ uid }} .pdp-options { display: grid; gap: 10px; }
+
+  /* The whole card is the <label>. The real radio stays in the DOM (hidden)
+     so keyboard + screen readers work with no extra ARIA. */
+  #shopify-section-{{ uid }} .pdp-opt {
+    position: relative; display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: center; gap: 12px;
+    padding: 15px 14px; cursor: pointer;
+    background: var(--pdp-bg);
+    border: 1.5px solid var(--pdp-line);
+    border-radius: var(--pdp-radius);
+    transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+    min-height: 64px;
+  }
+  #shopify-section-{{ uid }} .pdp-opt:hover { border-color: var(--pdp-ink); }
+  #shopify-section-{{ uid }} .pdp-opt input {
+    position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none;
+  }
+  #shopify-section-{{ uid }} .pdp-opt[data-selected="true"] {
+    border-color: var(--pdp-accent);
+    background: var(--pdp-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pdp-accent) 14%, transparent);
+  }
+  #shopify-section-{{ uid }} .pdp-opt:has(input:focus-visible) {
+    outline: 2px solid var(--pdp-accent); outline-offset: 2px;
+  }
+  #shopify-section-{{ uid }} .pdp-dot {
+    width: 21px; height: 21px; border-radius: 50%;
+    border: 1.5px solid var(--pdp-line); background: #fff;
+    display: grid; place-items: center;
+  }
+  #shopify-section-{{ uid }} .pdp-dot::after {
+    content: ''; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--pdp-accent); transform: scale(0); transition: transform .15s ease;
+  }
+  #shopify-section-{{ uid }} .pdp-opt[data-selected="true"] .pdp-dot { border-color: var(--pdp-accent); }
+  #shopify-section-{{ uid }} .pdp-opt[data-selected="true"] .pdp-dot::after { transform: scale(1); }
+  #shopify-section-{{ uid }} .pdp-opt-copy {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0;
+  }
+  #shopify-section-{{ uid }} .pdp-opt-name { font-weight: 650; font-size: 15.5px; }
+  #shopify-section-{{ uid }} .pdp-opt-note { font-size: 12.5px; color: var(--pdp-muted); }
+  #shopify-section-{{ uid }} .pdp-opt-prices { text-align: right; line-height: 1.3; flex: 0 0 auto; }
+  #shopify-section-{{ uid }} .pdp-opt-price { font-weight: 700; font-size: 16px; white-space: nowrap; }
+  #shopify-section-{{ uid }} .pdp-opt-was {
+    display: block; font-size: 12.5px; color: var(--pdp-muted); text-decoration: line-through;
+  }
+  #shopify-section-{{ uid }} .pdp-opt-unit { display: block; font-size: 11.5px; color: var(--pdp-muted); }
+  #shopify-section-{{ uid }} .pdp-badge {
+    position: absolute; top: -9px; right: 12px;
+    background: var(--pdp-accent); color: var(--pdp-accent-ink);
+    font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    padding: 3px 9px; border-radius: 999px;
+  }
+  #shopify-section-{{ uid }} .pdp-save-pill {
+    display: inline-block;
+    background: color-mix(in srgb, var(--pdp-save) 12%, transparent);
+    color: var(--pdp-save);
+    font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+  }
+  #shopify-section-{{ uid }} .pdp-opt[data-available="false"] { opacity: .45; cursor: not-allowed; }
+
+  /* ---- 4. CTA ---- */
+  #shopify-section-{{ uid }} .pdp-cta {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    width: 100%; margin-top: 14px; padding: 18px 20px;
+    background: var(--pdp-accent); color: var(--pdp-accent-ink);
+    border: 0; border-radius: var(--pdp-radius);
+    font-size: 16.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    font-family: inherit; cursor: pointer;
+    transition: transform .12s ease, filter .15s ease;
+  }
+  #shopify-section-{{ uid }} .pdp-cta:hover { filter: brightness(1.12); }
+  #shopify-section-{{ uid }} .pdp-cta:active { transform: scale(.985); }
+  #shopify-section-{{ uid }} .pdp-cta[disabled] { opacity: .5; cursor: not-allowed; filter: none; }
+  #shopify-section-{{ uid }} .pdp-cta.is-loading { opacity: .75; pointer-events: none; }
+  #shopify-section-{{ uid }} .pdp-cta-sub {
+    margin-top: 9px; text-align: center; font-size: 12.5px; color: var(--pdp-muted);
+  }
+
+  /* ---- 5. Payment icons ---- */
+  #shopify-section-{{ uid }} .pdp-pay { margin-top: 14px; text-align: center; }
+  #shopify-section-{{ uid }} .pdp-pay-label {
+    display: block; font-size: 11.5px; color: var(--pdp-muted); margin-bottom: 7px;
+  }
+  #shopify-section-{{ uid }} .pdp-pay-list {
+    display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+    margin: 0; padding: 0; list-style: none;
+  }
+  #shopify-section-{{ uid }} .pdp-pay-list svg { width: 40px; height: 25px; }
+
+  /* ---- 6. Trust badges ---- */
+  #shopify-section-{{ uid }} .pdp-trust {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--pdp-line);
+  }
+  #shopify-section-{{ uid }} .pdp-trust-item { text-align: center; padding: 0 4px; }
+  #shopify-section-{{ uid }} .pdp-trust-item .pdp-ico {
+    width: 24px; height: 24px; margin: 0 auto 7px; color: var(--pdp-accent);
+  }
+  #shopify-section-{{ uid }} .pdp-trust-title { font-size: 12.5px; font-weight: 650; line-height: 1.25; }
+  #shopify-section-{{ uid }} .pdp-trust-text { font-size: 11px; color: var(--pdp-muted); margin-top: 2px; }
+
+  /* ======================================================================
+     BELOW THE FOLD
+     ====================================================================== */
+  #shopify-section-{{ uid }} .pdp-block { margin-top: 48px; }
+  #shopify-section-{{ uid }} .pdp-h2 {
+    font-size: clamp(21px, 4.6vw, 28px); letter-spacing: -0.01em; margin-bottom: 16px;
+  }
+
+  /* ---- 7. Reviews carousel ---- */
+  #shopify-section-{{ uid }} .pdp-rev-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px;
+  }
+  #shopify-section-{{ uid }} .pdp-rev-nav { display: none; gap: 8px; }
+  @media (min-width: 750px) { #shopify-section-{{ uid }} .pdp-rev-nav { display: flex; } }
+  #shopify-section-{{ uid }} .pdp-rev-arrow {
+    width: 40px; height: 40px; border-radius: 50%;
+    border: 1px solid var(--pdp-line); background: var(--pdp-bg); color: var(--pdp-ink);
+    display: grid; place-items: center; cursor: pointer;
+  }
+  #shopify-section-{{ uid }} .pdp-rev-arrow:hover { border-color: var(--pdp-ink); }
+  #shopify-section-{{ uid }} .pdp-rev-arrow[disabled] { opacity: .35; cursor: default; }
+  #shopify-section-{{ uid }} .pdp-rev-track {
+    display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+    scroll-behavior: smooth; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch; padding-bottom: 4px;
+  }
+  #shopify-section-{{ uid }} .pdp-rev-track::-webkit-scrollbar { display: none; }
+  #shopify-section-{{ uid }} .pdp-rev-slide {
+    flex: 0 0 88%; scroll-snap-align: center;
+    background: var(--pdp-surface); border: 1px solid var(--pdp-line);
+    border-radius: var(--pdp-radius); padding: 18px;
+  }
+  @media (min-width: 750px) { #shopify-section-{{ uid }} .pdp-rev-slide { flex-basis: calc(50% - 6px); scroll-snap-align: start; } }
+  @media (min-width: 1100px) { #shopify-section-{{ uid }} .pdp-rev-slide { flex-basis: calc(33.333% - 8px); } }
+  #shopify-section-{{ uid }} .pdp-rev-stars { display: flex; gap: 2px; color: #f5a623; margin-bottom: 9px; }
+  #shopify-section-{{ uid }} .pdp-rev-stars .pdp-ico { width: 15px; height: 15px; }
+  #shopify-section-{{ uid }} .pdp-rev-text { font-size: 14.5px; line-height: 1.55; }
+  #shopify-section-{{ uid }} .pdp-rev-foot {
+    display: flex; align-items: center; gap: 9px; margin-top: 14px;
+    padding-top: 12px; border-top: 1px solid var(--pdp-line);
+  }
+  #shopify-section-{{ uid }} .pdp-rev-avatar {
+    width: 34px; height: 34px; border-radius: 50%; object-fit: cover;
+    background: var(--pdp-accent); color: var(--pdp-accent-ink);
+    display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: 0 0 auto;
+  }
+  #shopify-section-{{ uid }} .pdp-rev-name { display: block; font-size: 13.5px; font-weight: 650; }
+  #shopify-section-{{ uid }} .pdp-rev-meta { display: block; font-size: 11.5px; color: var(--pdp-muted); }
+  #shopify-section-{{ uid }} .pdp-rev-dots {
+    display: flex; justify-content: center; gap: 7px; margin-top: 14px;
+  }
+  #shopify-section-{{ uid }} .pdp-rev-dot {
+    width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--pdp-line); cursor: pointer; transition: width .2s ease, background .2s ease;
+  }
+  #shopify-section-{{ uid }} .pdp-rev-dot[aria-current="true"] { width: 22px; border-radius: 4px; background: var(--pdp-accent); }
+
+  /* ---- 8. Description / features / specs / FAQ ---- */
+  #shopify-section-{{ uid }} .pdp-rte { font-size: 15px; line-height: 1.65; color: var(--pdp-ink); }
+  #shopify-section-{{ uid }} .pdp-rte > * + * { margin-top: 12px; }
+  #shopify-section-{{ uid }} .pdp-features { display: grid; gap: 12px; }
+  @media (min-width: 750px) { #shopify-section-{{ uid }} .pdp-features { grid-template-columns: 1fr 1fr; } }
+  #shopify-section-{{ uid }} .pdp-feature {
+    display: flex; gap: 12px; padding: 16px;
+    background: var(--pdp-surface); border: 1px solid var(--pdp-line); border-radius: var(--pdp-radius);
+  }
+  #shopify-section-{{ uid }} .pdp-feature .pdp-ico { width: 22px; height: 22px; color: var(--pdp-accent); margin-top: 2px; }
+  #shopify-section-{{ uid }} .pdp-feature-title { font-size: 15px; font-weight: 650; }
+  #shopify-section-{{ uid }} .pdp-feature-text { font-size: 13.5px; color: var(--pdp-muted); margin-top: 3px; }
+  #shopify-section-{{ uid }} .pdp-specs { width: 100%; border-collapse: collapse; font-size: 14px; }
+  #shopify-section-{{ uid }} .pdp-specs th,
+  #shopify-section-{{ uid }} .pdp-specs td {
+    text-align: left; padding: 11px 2px; border-bottom: 1px solid var(--pdp-line); vertical-align: top;
+  }
+  #shopify-section-{{ uid }} .pdp-specs th { font-weight: 600; color: var(--pdp-muted); width: 42%; }
+  #shopify-section-{{ uid }} .pdp-faq-item { border-bottom: 1px solid var(--pdp-line); }
+  #shopify-section-{{ uid }} .pdp-faq-item summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 16px 2px; cursor: pointer; list-style: none;
+    font-size: 15px; font-weight: 600;
+  }
+  #shopify-section-{{ uid }} .pdp-faq-item summary::-webkit-details-marker { display: none; }
+  #shopify-section-{{ uid }} .pdp-faq-sign {
+    flex: 0 0 auto; width: 20px; height: 20px; position: relative; transition: transform .2s ease;
+  }
+  #shopify-section-{{ uid }} .pdp-faq-sign::before,
+  #shopify-section-{{ uid }} .pdp-faq-sign::after {
+    content: ''; position: absolute; inset: 50% 0 auto 0; height: 1.5px;
+    background: var(--pdp-ink); transform-origin: center;
+  }
+  #shopify-section-{{ uid }} .pdp-faq-sign::after { transform: rotate(90deg); transition: transform .2s ease; }
+  #shopify-section-{{ uid }} .pdp-faq-item[open] .pdp-faq-sign::after { transform: rotate(0deg); }
+  #shopify-section-{{ uid }} .pdp-faq-body {
+    font-size: 14.5px; line-height: 1.6; color: var(--pdp-muted); padding: 0 2px 18px;
+  }
+
+  /* ---- Sticky mobile CTA ---- */
+  #shopify-section-{{ uid }} .pdp-sticky {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: var(--pdp-bg); border-top: 1px solid var(--pdp-line);
+    box-shadow: 0 -6px 22px rgba(0,0,0,.08);
+    transform: translateY(105%); transition: transform .22s ease; visibility: hidden;
+  }
+  #shopify-section-{{ uid }} .pdp-sticky.is-visible { transform: translateY(0); visibility: visible; }
+  @media (min-width: 900px) { #shopify-section-{{ uid }} .pdp-sticky { display: none; } }
+  #shopify-section-{{ uid }} .pdp-sticky-info { min-width: 0; flex: 1 1 auto; }
+  #shopify-section-{{ uid }} .pdp-sticky-name {
+    font-size: 12px; color: var(--pdp-muted); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  #shopify-section-{{ uid }} .pdp-sticky-price { font-size: 17px; font-weight: 700; }
+  #shopify-section-{{ uid }} .pdp-sticky .pdp-cta { margin: 0; width: auto; flex: 0 0 auto; padding: 14px 26px; font-size: 14.5px; }
+
+  /* ---- Theme-editor hint (never renders on the live storefront) ---- */
+  #shopify-section-{{ uid }} .pdp-hint {
+    background: #fff8e1; border: 1px dashed #d9b64a; color: #6b5314;
+    border-radius: 10px; padding: 12px 14px; font-size: 13px; margin-bottom: 14px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #shopify-section-{{ uid }} .pdp * { transition-duration: .01ms !important; }
+    #shopify-section-{{ uid }} .pdp-rev-track { scroll-behavior: auto; }
+  }
+{% endstyle %}
+
+{%- comment -%}
+  ICON SPRITE — defined once, referenced by <use> throughout.
+  To add an icon: add a <symbol id="pdp-{{ uid }}-i-NAME"> here, then add NAME
+  to the "icon" select options in the schema at the bottom of this file.
+{%- endcomment -%}
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false">
+  {%- assign sp = 'pdp-' | append: uid | append: '-i-' -%}
+  <symbol id="{{ sp }}heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 8.6c0 4.6-8.8 10-8.8 10s-8.8-5.4-8.8-10a4.9 4.9 0 0 1 8.8-3 4.9 4.9 0 0 1 8.8 3z"/></symbol>
+  <symbol id="{{ sp }}pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l2.5-7 4 14L15 12h7"/></symbol>
+  <symbol id="{{ sp }}moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="{{ sp }}battery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3"/><path d="M5.5 10.5v3M9 10.5v3M12.5 10.5v3"/></symbol>
+  <symbol id="{{ sp }}drop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s6 6.4 6 10.4a6 6 0 0 1-12 0c0-4 6-10.4 6-10.4z"/></symbol>
+  <symbol id="{{ sp }}feather" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c0 6-4.5 10.5-10.5 10.5H4.5C4.5 8.5 9 4 15 4z"/><path d="M4 20 12.5 11.5"/></symbol>
+  <symbol id="{{ sp }}run" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="2"/><path d="m8 21 3-5.5-3-3 1.5-5 3.5 2.5 3 1.5"/><path d="m6 12 3-3.5M16 21l-2-4.5"/></symbol>
+  <symbol id="{{ sp }}sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></symbol>
+  <symbol id="{{ sp }}chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V12M10 20V5M16 20v-6M22 20H2"/></symbol>
+  <symbol id="{{ sp }}ring" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="12" rx="6.5" ry="9"/><ellipse cx="12" cy="12" rx="3.2" ry="6.4"/></symbol>
+  <symbol id="{{ sp }}bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="{{ sp }}bluetooth" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+  <symbol id="{{ sp }}truck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5h11v10H2zM13 10h4l3 3v3.5h-7z"/><circle cx="6.5" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/></symbol>
+  <symbol id="{{ sp }}lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="{{ sp }}shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 5.5v6c0 5 3.2 8.5 7.5 10 4.3-1.5 7.5-5 7.5-10v-6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="{{ sp }}refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5V8h-4.5"/></symbol>
+  <symbol id="{{ sp }}check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+  <symbol id="{{ sp }}star" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.4 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.4l1.2-6.5-4.8-4.6 6.6-.9z"/></symbol>
+  <symbol id="{{ sp }}chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="{{ sp }}chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></symbol>
+</svg>
+
+<div class="pdp" data-pdp="{{ uid }}">
+  <div class="pdp-wrap">
+
+    {%- unless has_product -%}
+      <div class="pdp-hint">
+        <strong>No product connected.</strong> Open this section in the theme editor and choose a
+        product, or add this section to a product template.
+      </div>
+    {%- endunless -%}
+
+    {%- comment -%} ================= ABOVE THE FOLD ================= {%- endcomment -%}
+    <div class="pdp-top">
+
+      {%- comment -%} ---- Gallery (optional) ---- {%- endcomment -%}
+      {%- if section.settings.show_gallery -%}
+        {%- liquid
+          assign gallery = pdp_product.images
+          assign gallery_count = gallery.size | plus: 0
+          assign main_image = pdp_product.featured_image
+          if section.settings.main_image
+            assign main_image = section.settings.main_image
+          endif
+        -%}
+        <div class="pdp-media">
+          <div class="pdp-hero" data-hero>
+            {%- if main_image -%}
+              <img
+                src="{{ main_image | image_url: width: 900 }}"
+                srcset="{{ main_image | image_url: width: 500 }} 500w,
+                        {{ main_image | image_url: width: 900 }} 900w,
+                        {{ main_image | image_url: width: 1300 }} 1300w"
+                sizes="(min-width: 900px) 48vw, 100vw"
+                alt="{{ main_image.alt | default: pdp_product.title | escape }}"
+                width="{{ main_image.width | default: 1000 }}"
+                height="{{ main_image.height | default: 1000 }}"
+                loading="eager" fetchpriority="high" decoding="async">
+            {%- else -%}
+              {{ 'product-1' | placeholder_svg_tag }}
+            {%- endif -%}
+          </div>
+
+          {%- if gallery_count > 1 -%}
+            <div class="pdp-thumbs" role="list">
+              {%- for img in gallery limit: 6 -%}
+                <button type="button" class="pdp-thumb" data-thumb
+                        data-full="{{ img | image_url: width: 900 }}"
+                        aria-current="{% if forloop.first %}true{% else %}false{% endif %}"
+                        aria-label="View image {{ forloop.index }}">
+                  <img src="{{ img | image_url: width: 160 }}" alt="" loading="lazy" width="160" height="160">
+                </button>
+              {%- endfor -%}
+            </div>
+          {%- endif -%}
+        </div>
+      {%- endif -%}
+
+      {%- comment -%} ---- Buy column ---- {%- endcomment -%}
+      <div class="pdp-info">
+
+        {%- comment -%} Rating strip (social proof before the ask) {%- endcomment -%}
+        {%- if section.settings.show_rating and star_count > 0 -%}
+          <div class="pdp-ratingbar">
+            <span class="pdp-stars" role="img" aria-label="{{ star_rating }} out of 5 stars">
+              {%- for i in (1..5) -%}
+                <svg class="pdp-ico{% if i > star_filled %} pdp-star-off{% endif %}"><use href="#{{ sp }}star"/></svg>
+              {%- endfor -%}
+            </span>
+            <span>{{ star_rating }} · {{ star_count }} {{ section.settings.rating_noun }}</span>
+          </div>
+        {%- endif -%}
+
+        {%- comment -%} 1. TITLE {%- endcomment -%}
+        <h1 class="pdp-title">
+          {{- section.settings.title | default: pdp_product.title | default: 'Product title' -}}
+        </h1>
+        {%- if section.settings.subtitle != blank -%}
+          <p class="pdp-sub">{{ section.settings.subtitle }}</p>
+        {%- endif -%}
+
+        {%- comment -%} 2. USPs {%- endcomment -%}
+        {%- assign usp_blocks = section.blocks | where: 'type', 'usp' -%}
+        {%- if usp_blocks.size > 0 -%}
+          <ul class="pdp-usps">
+            {%- for block in usp_blocks -%}
+              <li class="pdp-usp" {{ block.shopify_attributes }}>
+                <svg class="pdp-ico" aria-hidden="true"><use href="#{{ sp }}{{ block.settings.icon }}"/></svg>
+                <span>{{ block.settings.text }}</span>
+              </li>
+            {%- endfor -%}
+          </ul>
+        {%- endif -%}
+
+        {%- comment -%} =============================================================
+             3 + 4. BUNDLE SELECTOR AND CTA
+             The form posts to Shopify's cart, so it works with JavaScript
+             disabled: the checked radio is the source of truth server-side too.
+             ============================================================= {%- endcomment -%}
+        <div class="pdp-buy">
+          <div class="pdp-buy-head">
+            <span class="pdp-buy-label">{{ section.settings.bundle_heading }}</span>
+            <span>
+              <span class="pdp-live-price" data-live-price>{{ pdp_variant.price | money }}</span>
+              <s class="pdp-live-was" data-live-was hidden></s>
+            </span>
+          </div>
+
+          {%- comment -%}
+            A plain <form> rather than {{ '{% form %}' }}: it renders identically, works when no
+            product is connected yet (theme editor preview), and keeps the posted
+            fields explicit and easy to audit.
+          {%- endcomment -%}
+          <form class="pdp-form" method="post" action="{{ routes.cart_add_url }}"
+                enctype="multipart/form-data" id="pdp-form-{{ uid }}">
+            {%- comment -%}
+              Two hidden inputs are the whole integration surface:
+                id       → the variant Shopify charges for
+                quantity → how many units of it
+              Both are rewritten together whenever a bundle is selected.
+            {%- endcomment -%}
+            <input type="hidden" name="id" value="{{ pdp_variant.id }}" data-variant-input>
+            <input type="hidden" name="quantity" value="1" data-qty-input>
+            {%- if section.settings.go_to_checkout -%}
+              <input type="hidden" name="return_to" value="/checkout">
+            {%- endif -%}
+
+            <div class="pdp-options" role="radiogroup" aria-label="{{ section.settings.bundle_heading | escape }}">
+              {%- assign bundle_blocks = section.blocks | where: 'type', 'bundle' -%}
+              {%- for block in bundle_blocks -%}
+                {%- liquid
+                  assign units = block.settings.units | plus: 0
+                  if units < 1
+                    assign units = 1
+                  endif
+
+                  # Resolve this bundle to a real variant (Variants mode).
+                  assign b_variant = nil
+                  if bundle_mode == 'variant' and block.settings.variant_id != blank
+                    assign target = block.settings.variant_id | strip
+                    for v in pdp_product.variants
+                      assign vid = v.id | append: ''
+                      if vid == target
+                        assign b_variant = v
+                        break
+                      endif
+                    endfor
+                  endif
+
+                  if b_variant
+                    # Variants mode: price comes straight from Shopify.
+                    assign line_variant_id = b_variant.id
+                    assign line_qty = 1
+                    assign net = b_variant.price
+                    assign gross = baseline_unit_price | times: units
+                    if b_variant.compare_at_price > b_variant.price
+                      assign gross = b_variant.compare_at_price
+                    endif
+                    assign is_available = b_variant.available
+                  else
+                    # Quantity mode (or a bundle with no variant ID yet):
+                    # buy N of the base variant, discount applies at checkout.
+                    # The struck-through figure uses the product's compare-at
+                    # price when the merchant has set one, so it stays a real
+                    # RRP rather than an invented number.
+                    assign line_variant_id = pdp_variant.id
+                    assign line_qty = units
+                    assign unit_ref = pdp_variant.price
+                    if pdp_variant.compare_at_price > pdp_variant.price
+                      assign unit_ref = pdp_variant.compare_at_price
+                    endif
+                    assign gross = unit_ref | times: units
+                    assign subtotal = pdp_variant.price | times: units
+                    assign pct = block.settings.discount_percent | plus: 0
+                    assign cut = subtotal | times: pct | divided_by: 100
+                    assign net = subtotal | minus: cut
+                    assign is_available = pdp_variant.available
+                  endif
+
+                  if gross < net
+                    assign gross = net
+                  endif
+                  assign saved = gross | minus: net
+                  assign saved_pct = 0
+                  if gross > 0
+                    assign saved_pct = saved | times: 100 | divided_by: gross
+                  endif
+                  assign unit_price = net | divided_by: units
+                  assign instalment = net | divided_by: 4
+                -%}
+
+                <label class="pdp-opt"
+                       data-bundle-card
+                       data-selected="{% if block.settings.is_hero %}true{% else %}false{% endif %}"
+                       data-available="{{ is_available }}"
+                       data-variant-id="{{ line_variant_id }}"
+                       data-qty="{{ line_qty }}"
+                       data-units="{{ units }}"
+                       data-price="{{ net | money | strip_html | escape }}"
+                       data-was="{{ gross | money | strip_html | escape }}"
+                       data-saved="{{ saved | money | strip_html | escape }}"
+                       data-saved-pct="{{ saved_pct }}"
+                       data-unit="{{ unit_price | money | strip_html | escape }}"
+                       data-instalment-value="{{ instalment | money | strip_html | escape }}"
+                       data-label="{{ block.settings.label | escape }}"
+                       {{ block.shopify_attributes }}>
+
+                  <input type="radio" name="pdp-bundle-{{ uid }}"
+                         value="{{ line_variant_id }}"
+                         data-radio
+                         {% if block.settings.is_hero %}checked{% endif %}
+                         {% unless is_available %}disabled{% endunless %}>
+
+                  <span class="pdp-dot" aria-hidden="true"></span>
+
+                  <span class="pdp-opt-copy">
+                    <span class="pdp-opt-name">{{ block.settings.label }}</span>
+                    {%- if block.settings.note != blank -%}
+                      <span class="pdp-opt-note">{{ block.settings.note }}</span>
+                    {%- endif -%}
+                    {%- if saved > 0 -%}
+                      <span class="pdp-save-pill">
+                        {%- if section.settings.savings_style == 'percent' -%}
+                          Save {{ saved_pct }}%
+                        {%- else -%}
+                          Save {{ saved | money }}
+                        {%- endif -%}
+                      </span>
+                    {%- endif -%}
+                    {%- unless is_available -%}
+                      <span class="pdp-opt-note">Sold out</span>
+                    {%- endunless -%}
+                  </span>
+
+                  <span class="pdp-opt-prices">
+                    <span class="pdp-opt-price">{{ net | money }}</span>
+                    {%- if gross > net -%}
+                      <s class="pdp-opt-was">{{ gross | money }}</s>
+                    {%- endif -%}
+                    {%- if section.settings.show_unit_price and units > 1 -%}
+                      <span class="pdp-opt-unit">{{ unit_price | money }} each</span>
+                    {%- endif -%}
+                  </span>
+
+                  {%- if block.settings.is_hero and block.settings.badge != blank -%}
+                    <span class="pdp-badge">{{ block.settings.badge }}</span>
+                  {%- endif -%}
+                </label>
+              {%- endfor -%}
+
+              {%- if bundle_blocks.size == 0 -%}
+                <p class="pdp-hint">Add at least one “Bundle option” block in the theme editor.</p>
+              {%- endif -%}
+            </div>
+
+            {%- comment -%} 4. PRIMARY CTA {%- endcomment -%}
+            <button type="submit" class="pdp-cta" data-cta
+                    {% unless pdp_variant.available %}disabled{% endunless %}>
+              <span data-cta-label>
+                {%- if pdp_variant.available -%}
+                  {{ section.settings.cta_label | default: 'BUY NOW' }}
+                {%- else -%}
+                  {{ section.settings.sold_out_label | default: 'Sold out' }}
+                {%- endif -%}
+              </span>
+            </button>
+
+            {%- if section.settings.cta_subtext != blank or section.settings.show_instalments -%}
+              <p class="pdp-cta-sub">
+                {%- if section.settings.show_instalments -%}
+                  {{ section.settings.instalment_prefix }}
+                  <strong data-instalment-out>{{ pdp_variant.price | divided_by: 4 | money }}</strong>{{ section.settings.instalment_suffix }}
+                  {%- if section.settings.cta_subtext != blank %} · {% endif -%}
+                {%- endif -%}
+                {{ section.settings.cta_subtext }}
+              </p>
+            {%- endif -%}
+          </form>
+
+          {%- comment -%} =====================================================
+               5. PAYMENT METHOD ICONS
+               Inline SVG on purpose — hotlinked badge images from third-party
+               CDNs break, slow the page and leak the referrer. Only switch on
+               the methods this store actually accepts: a badge for a method
+               that is missing at checkout is a broken promise.
+
+               Theme-native alternative that always matches the store's real
+               gateways: loop over shop.enabled_payment_types and run each
+               through the payment_type_svg_tag filter. Prefer that when
+               accuracy matters more than styling control.
+               ===================================================== {%- endcomment -%}
+          <div class="pdp-pay">
+            {%- if section.settings.payment_label != blank -%}
+              <span class="pdp-pay-label">{{ section.settings.payment_label }}</span>
+            {%- endif -%}
+            <ul class="pdp-pay-list" role="list">
+              {%- if section.settings.pay_visa -%}
+                <li>
+                  <svg viewBox="0 0 48 30" role="img" aria-label="Visa">
+                    <rect width="48" height="30" rx="4" fill="#fff" stroke="#e3e3e6"/>
+                    <text x="24" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="12" font-style="italic" font-weight="700" fill="#1a1f71">VISA</text>
+                  </svg>
+                </li>
+              {%- endif -%}
+              {%- if section.settings.pay_mastercard -%}
+                <li>
+                  <svg viewBox="0 0 48 30" role="img" aria-label="Mastercard">
+                    <rect width="48" height="30" rx="4" fill="#fff" stroke="#e3e3e6"/>
+                    <circle cx="20" cy="15" r="7" fill="#eb001b"/><circle cx="28" cy="15" r="7" fill="#f79e1b"/>
+                    <path d="M24 9.2a7 7 0 000 11.6 7 7 0 000-11.6z" fill="#ff5f00"/>
+                  </svg>
+                </li>
+              {%- endif -%}
+              {%- if section.settings.pay_amex -%}
+                <li>
+                  <svg viewBox="0 0 48 30" role="img" aria-label="American Express">
+                    <rect width="48" height="30" rx="4" fill="#016fd0"/>
+                    <text x="24" y="19" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#fff" letter-spacing=".5">AMEX</text>
+                  </svg>
+                </li>
+              {%- endif -%}
+              {%- if section.settings.pay_paypal -%}
+                <li>
+                  <svg viewBox="0 0 48 30" role="img" aria-label="PayPal">
+                    <rect width="48" height="30" rx="4" fill="#fff" stroke="#e3e3e6"/>
+                    <text x="24" y="19" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="9" font-style="italic" font-weight="700" fill="#003087">PayPal</text>
+                  </svg>
+                </li>
+              {%- endif -%}
+              {%- if section.settings.pay_shoppay -%}
+                <li>
+                  <svg viewBox="0 0 48 30" role="img" aria-label="Shop Pay">
+                    <rect width="48" height="30" rx="4" fill="#5a31f4"/>
+                    <text x="24" y="19" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="8.5" font-weight="700" fill="#fff">shop</text>
+                  </svg>
+                </li>
+              {%- endif -%}
+              {%- if section.settings.pay_applepay -%}
+                <li>
+                  <svg viewBox="0 0 48 30" role="img" aria-label="Apple Pay">
+                    <rect width="48" height="30" rx="4" fill="#fff" stroke="#e3e3e6"/>
+                    <text x="24" y="19" text-anchor="middle" font-family="-apple-system,Helvetica,sans-serif" font-size="9" font-weight="600" fill="#111">&#63743; Pay</text>
+                  </svg>
+                </li>
+              {%- endif -%}
+              {%- if section.settings.pay_googlepay -%}
+                <li>
+                  <svg viewBox="0 0 48 30" role="img" aria-label="Google Pay">
+                    <rect width="48" height="30" rx="4" fill="#fff" stroke="#e3e3e6"/>
+                    <text x="24" y="19" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="8" font-weight="600" fill="#5f6368">G Pay</text>
+                  </svg>
+                </li>
+              {%- endif -%}
+              {%- if section.settings.pay_afterpay -%}
+                <li>
+                  <svg viewBox="0 0 48 30" role="img" aria-label="Afterpay">
+                    <rect width="48" height="30" rx="4" fill="#b2fce4"/>
+                    <text x="24" y="19" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="7.5" font-weight="700" fill="#000">afterpay</text>
+                  </svg>
+                </li>
+              {%- endif -%}
+              {%- if section.settings.pay_zip -%}
+                <li>
+                  <svg viewBox="0 0 48 30" role="img" aria-label="Zip">
+                    <rect width="48" height="30" rx="4" fill="#1a0f2e"/>
+                    <text x="24" y="20" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="11" font-weight="700" fill="#aa8fff">zip</text>
+                  </svg>
+                </li>
+              {%- endif -%}
+            </ul>
+          </div>
+
+          {%- comment -%} 6. TRUST BADGES {%- endcomment -%}
+          {%- assign trust_blocks = section.blocks | where: 'type', 'trust' -%}
+          {%- if trust_blocks.size > 0 -%}
+            <div class="pdp-trust">
+              {%- for block in trust_blocks limit: 3 -%}
+                <div class="pdp-trust-item" {{ block.shopify_attributes }}>
+                  <svg class="pdp-ico" aria-hidden="true"><use href="#{{ sp }}{{ block.settings.icon }}"/></svg>
+                  <div class="pdp-trust-title">{{ block.settings.title }}</div>
+                  {%- if block.settings.text != blank -%}
+                    <div class="pdp-trust-text">{{ block.settings.text }}</div>
+                  {%- endif -%}
+                </div>
+              {%- endfor -%}
+            </div>
+          {%- endif -%}
+        </div>
+      </div>
+    </div>
+
+    {%- comment -%} ================= BELOW THE FOLD ================= {%- endcomment -%}
+
+    {%- comment -%} 7. REVIEWS CAROUSEL {%- endcomment -%}
+    {%- assign review_blocks = section.blocks | where: 'type', 'review' -%}
+    {%- if review_blocks.size > 0 -%}
+      <section class="pdp-block" data-carousel>
+        <div class="pdp-rev-head">
+          <h2 class="pdp-h2">{{ section.settings.reviews_heading }}</h2>
+          <div class="pdp-rev-nav">
+            <button type="button" class="pdp-rev-arrow" data-prev aria-label="Previous review">
+              <svg class="pdp-ico" aria-hidden="true"><use href="#{{ sp }}chevron-left"/></svg>
+            </button>
+            <button type="button" class="pdp-rev-arrow" data-next aria-label="Next review">
+              <svg class="pdp-ico" aria-hidden="true"><use href="#{{ sp }}chevron-right"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="pdp-rev-track" data-track tabindex="0" role="group" aria-label="{{ section.settings.reviews_heading | escape }}">
+          {%- for block in review_blocks -%}
+            {%- assign rstars = block.settings.stars | plus: 0 -%}
+            <article class="pdp-rev-slide" data-slide {{ block.shopify_attributes }}>
+              <div class="pdp-rev-stars" role="img" aria-label="{{ rstars }} out of 5 stars">
+                {%- for i in (1..5) -%}
+                  <svg class="pdp-ico{% if i > rstars %} pdp-star-off{% endif %}"><use href="#{{ sp }}star"/></svg>
+                {%- endfor -%}
+              </div>
+              <p class="pdp-rev-text">{{ block.settings.text }}</p>
+              <div class="pdp-rev-foot">
+                {%- if block.settings.avatar -%}
+                  <img class="pdp-rev-avatar" src="{{ block.settings.avatar | image_url: width: 80 }}"
+                       alt="" width="34" height="34" loading="lazy">
+                {%- else -%}
+                  <span class="pdp-rev-avatar" aria-hidden="true">{{ block.settings.name | slice: 0 | upcase }}</span>
+                {%- endif -%}
+                <span>
+                  <span class="pdp-rev-name">{{ block.settings.name }}</span>
+                  {%- if block.settings.meta != blank -%}
+                    <span class="pdp-rev-meta">{{ block.settings.meta }}</span>
+                  {%- endif -%}
+                </span>
+              </div>
+            </article>
+          {%- endfor -%}
+        </div>
+
+        <div class="pdp-rev-dots" data-dots role="tablist" aria-label="Review navigation"></div>
+      </section>
+    {%- endif -%}
+
+    {%- comment -%} 8a. DESCRIPTION {%- endcomment -%}
+    {%- if section.settings.show_description -%}
+      {%- capture custom_description -%}{{ section.settings.description }}{%- endcapture -%}
+      {%- assign body = custom_description | strip -%}
+      {%- if body == blank -%}{%- assign body = pdp_product.description -%}{%- endif -%}
+      {%- if body != blank -%}
+        <section class="pdp-block">
+          <h2 class="pdp-h2">{{ section.settings.description_heading }}</h2>
+          <div class="pdp-rte">{{ body }}</div>
+        </section>
+      {%- endif -%}
+    {%- endif -%}
+
+    {%- comment -%} 8b. FEATURES {%- endcomment -%}
+    {%- assign feature_blocks = section.blocks | where: 'type', 'feature' -%}
+    {%- if feature_blocks.size > 0 -%}
+      <section class="pdp-block">
+        <h2 class="pdp-h2">{{ section.settings.features_heading }}</h2>
+        <div class="pdp-features">
+          {%- for block in feature_blocks -%}
+            <div class="pdp-feature" {{ block.shopify_attributes }}>
+              <svg class="pdp-ico" aria-hidden="true"><use href="#{{ sp }}{{ block.settings.icon }}"/></svg>
+              <div>
+                <div class="pdp-feature-title">{{ block.settings.title }}</div>
+                {%- if block.settings.text != blank -%}
+                  <div class="pdp-feature-text">{{ block.settings.text }}</div>
+                {%- endif -%}
+              </div>
+            </div>
+          {%- endfor -%}
+        </div>
+      </section>
+    {%- endif -%}
+
+    {%- comment -%}
+      8c. SPECS — one "Label | Value" pair per line in the section settings.
+    {%- endcomment -%}
+    {%- if section.settings.specs != blank -%}
+      <section class="pdp-block">
+        <h2 class="pdp-h2">{{ section.settings.specs_heading }}</h2>
+        <table class="pdp-specs">
+          <tbody>
+            {%- assign spec_rows = section.settings.specs | newline_to_br | split: '<br />' -%}
+            {%- for row in spec_rows -%}
+              {%- assign clean = row | strip -%}
+              {%- if clean == blank -%}{%- continue -%}{%- endif -%}
+              {%- assign cells = clean | split: '|' -%}
+              <tr>
+                <th scope="row">{{ cells[0] | strip }}</th>
+                <td>{{ cells[1] | strip }}</td>
+              </tr>
+            {%- endfor -%}
+          </tbody>
+        </table>
+      </section>
+    {%- endif -%}
+
+    {%- comment -%}
+      8d. FAQ — <details>/<summary> so it works with JavaScript disabled and is
+      keyboard-accessible with no extra code.
+    {%- endcomment -%}
+    {%- assign faq_blocks = section.blocks | where: 'type', 'faq' -%}
+    {%- if faq_blocks.size > 0 -%}
+      <section class="pdp-block">
+        <h2 class="pdp-h2">{{ section.settings.faq_heading }}</h2>
+        {%- for block in faq_blocks -%}
+          <details class="pdp-faq-item" {{ block.shopify_attributes }}>
+            <summary>
+              <span>{{ block.settings.question }}</span>
+              <span class="pdp-faq-sign" aria-hidden="true"></span>
+            </summary>
+            <div class="pdp-faq-body">{{ block.settings.answer }}</div>
+          </details>
+        {%- endfor -%}
+      </section>
+    {%- endif -%}
+  </div>
+
+  {%- comment -%}
+    STICKY MOBILE CTA — appears once the main button scrolls out of view.
+    Mirrors the selected bundle; it never holds its own state. Turn it off in
+    the section settings if you don't want it.
+  {%- endcomment -%}
+  {%- if section.settings.show_sticky -%}
+    <div class="pdp-sticky" data-sticky aria-hidden="true">
+      <div class="pdp-sticky-info">
+        <div class="pdp-sticky-name" data-sticky-name></div>
+        <div class="pdp-sticky-price" data-sticky-price>{{ pdp_variant.price | money }}</div>
+      </div>
+      <button type="button" class="pdp-cta" data-sticky-cta>
+        {{ section.settings.cta_label | default: 'BUY NOW' }}
+      </button>
+    </div>
+  {%- endif -%}
+</div>
+
+<script>
+/* ==========================================================================
+   Volmee Product Page — vanilla JS, no dependencies.
+   Everything is scoped to this section instance and re-initialises on
+   shopify:section:load so it keeps working inside the theme editor.
+   ========================================================================== */
+(function () {
+  var SELECTOR = '[data-pdp="{{ uid }}"]';
+  var AUTOPLAY_MS = ({{ section.settings.reviews_autoplay_seconds | times: 1000 }}) || 5000;
+  var AUTOPLAY_ON = {% if section.settings.reviews_autoplay %}true{% else %}false{% endif %};
+
+  function init(root) {
+    /* section:load can fire twice for the same node — make init idempotent. */
+    if (root.dataset.pdpInit === '1') return;
+    root.dataset.pdpInit = '1';
+
+    var teardown = [];
+
+    /* ---------------------------------------------------------------
+       Bundle selector → form inputs.
+       One update function writes the variant, the quantity and every
+       displayed price together, so they can never disagree.
+       --------------------------------------------------------------- */
+    var cards        = Array.prototype.slice.call(root.querySelectorAll('[data-bundle-card]'));
+    var variantInput = root.querySelector('[data-variant-input]');
+    var qtyInput     = root.querySelector('[data-qty-input]');
+    var livePrice    = root.querySelector('[data-live-price]');
+    var liveWas      = root.querySelector('[data-live-was]');
+    var instalment   = root.querySelector('[data-instalment-out]');
+    var stickyName   = root.querySelector('[data-sticky-name]');
+    var stickyPrice  = root.querySelector('[data-sticky-price]');
+
+    function selectCard(card) {
+      if (!card || card.dataset.available === 'false') return;
+
+      cards.forEach(function (c) {
+        var on = c === card;
+        c.dataset.selected = on ? 'true' : 'false';
+        var radio = c.querySelector('[data-radio]');
+        if (radio) radio.checked = on;
+      });
+
+      /* The two inputs Shopify actually reads. */
+      if (variantInput) variantInput.value = card.dataset.variantId;
+      if (qtyInput)     qtyInput.value     = card.dataset.qty;
+
+      /* Displayed figures — all pre-formatted by Liquid's `money` filter, so
+         the shop's currency format is always correct. */
+      if (livePrice) livePrice.textContent = card.dataset.price;
+      if (liveWas) {
+        if (card.dataset.was && card.dataset.was !== card.dataset.price) {
+          liveWas.textContent = card.dataset.was;
+          liveWas.hidden = false;
+        } else {
+          liveWas.hidden = true;
+        }
+      }
+      if (instalment)  instalment.textContent  = card.dataset.instalmentValue;
+      if (stickyPrice) stickyPrice.textContent = card.dataset.price;
+      if (stickyName)  stickyName.textContent  = card.dataset.label;
+
+      /* Let other sections (an upsell, an analytics snippet) react. */
+      document.dispatchEvent(new CustomEvent('pdp:bundle-change', {
+        detail: {
+          sectionId: '{{ uid }}',
+          variantId: card.dataset.variantId,
+          quantity: parseInt(card.dataset.qty, 10),
+          units: parseInt(card.dataset.units, 10),
+          price: card.dataset.price
+        }
+      }));
+    }
+
+    cards.forEach(function (card) {
+      var radio = card.querySelector('[data-radio]');
+      if (radio) {
+        radio.addEventListener('change', function () { selectCard(card); });
+      }
+      /* Keyboard: arrow keys move between options like a native radiogroup. */
+      card.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' &&
+            e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        var i = cards.indexOf(card);
+        var step = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
+        var next = cards[(i + step + cards.length) % cards.length];
+        selectCard(next);
+        var r = next.querySelector('[data-radio]');
+        if (r) r.focus();
+      });
+    });
+
+    /* Apply the pre-checked (hero) bundle on load. */
+    var initial = cards.filter(function (c) { return c.dataset.selected === 'true'; })[0] ||
+                  cards.filter(function (c) { return c.dataset.available !== 'false'; })[0];
+    if (initial) selectCard(initial);
+
+    /* ---------------------------------------------------------------
+       CTA — the form submits normally (works without JS). This only adds
+       a loading state and mirrors the click from the sticky bar.
+       --------------------------------------------------------------- */
+    var form = root.querySelector('.pdp-form');
+    var cta  = root.querySelector('[data-cta]');
+    if (form && cta) {
+      form.addEventListener('submit', function () {
+        cta.classList.add('is-loading');
+      });
+    }
+    var stickyCta = root.querySelector('[data-sticky-cta]');
+    if (stickyCta && form) {
+      stickyCta.addEventListener('click', function () {
+        if (typeof form.requestSubmit === 'function') form.requestSubmit();
+        else form.submit();
+      });
+    }
+
+    /* ---------------------------------------------------------------
+       Sticky bar visibility — shown only while the real CTA is off-screen.
+       --------------------------------------------------------------- */
+    var sticky = root.querySelector('[data-sticky]');
+    if (sticky && cta && 'IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        var visible = entries[0].isIntersecting;
+        sticky.classList.toggle('is-visible', !visible);
+        sticky.setAttribute('aria-hidden', visible ? 'true' : 'false');
+      }, { rootMargin: '0px 0px -20% 0px' });
+      io.observe(cta);
+      teardown.push(function () { io.disconnect(); });
+    }
+
+    /* ---------------------------------------------------------------
+       Gallery thumbnails.
+       --------------------------------------------------------------- */
+    var heroImg = root.querySelector('[data-hero] img');
+    root.querySelectorAll('[data-thumb]').forEach(function (thumb) {
+      thumb.addEventListener('click', function () {
+        if (!heroImg) return;
+        heroImg.removeAttribute('srcset');
+        heroImg.src = thumb.dataset.full;
+        root.querySelectorAll('[data-thumb]').forEach(function (t) {
+          t.setAttribute('aria-current', t === thumb ? 'true' : 'false');
+        });
+      });
+    });
+
+    /* ---------------------------------------------------------------
+       Reviews carousel.
+       Scrolling is native CSS scroll-snap, so touch-swipe is free and
+       smooth on mobile. JS adds arrows, dots and optional autoplay.
+       --------------------------------------------------------------- */
+    var carousel = root.querySelector('[data-carousel]');
+    if (carousel) {
+      var track  = carousel.querySelector('[data-track]');
+      var slides = Array.prototype.slice.call(carousel.querySelectorAll('[data-slide]'));
+      var dotsEl = carousel.querySelector('[data-dots]');
+      var prev   = carousel.querySelector('[data-prev]');
+      var next   = carousel.querySelector('[data-next]');
+      var index  = 0;
+      var timer  = null;
+      var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      /* Build one dot per slide. */
+      var dots = slides.map(function (_, i) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pdp-rev-dot';
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-label', 'Review ' + (i + 1));
+        b.addEventListener('click', function () { stop(); goTo(i); });
+        if (dotsEl) dotsEl.appendChild(b);
+        return b;
+      });
+
+      function slideStep() {
+        if (slides.length < 2) return track.clientWidth;
+        return slides[1].offsetLeft - slides[0].offsetLeft;
+      }
+
+      function goTo(i) {
+        index = Math.max(0, Math.min(i, slides.length - 1));
+        track.scrollTo({ left: index * slideStep(), behavior: reduced ? 'auto' : 'smooth' });
+        paint();
+      }
+
+      function paint() {
+        dots.forEach(function (d, i) {
+          d.setAttribute('aria-current', i === index ? 'true' : 'false');
+        });
+        if (prev) prev.disabled = index <= 0;
+        if (next) next.disabled = index >= slides.length - 1;
+      }
+
+      /* Keep dots in sync when the user swipes rather than clicks. */
+      var scrollTick;
+      track.addEventListener('scroll', function () {
+        window.clearTimeout(scrollTick);
+        scrollTick = window.setTimeout(function () {
+          var step = slideStep() || 1;
+          index = Math.round(track.scrollLeft / step);
+          paint();
+        }, 90);
+      }, { passive: true });
+
+      if (prev) prev.addEventListener('click', function () { stop(); goTo(index - 1); });
+      if (next) next.addEventListener('click', function () { stop(); goTo(index + 1); });
+
+      function stop() {
+        if (timer) { window.clearInterval(timer); timer = null; }
+      }
+      /* Autoplay stops for good on the first interaction — a carousel that
+         keeps moving while someone is reading loses more than it gains. */
+      if (AUTOPLAY_ON && !reduced && slides.length > 1) {
+        timer = window.setInterval(function () {
+          goTo(index >= slides.length - 1 ? 0 : index + 1);
+        }, AUTOPLAY_MS);
+        ['pointerdown', 'focusin', 'touchstart'].forEach(function (evt) {
+          carousel.addEventListener(evt, stop, { passive: true });
+        });
+      }
+      teardown.push(stop);
+      paint();
+    }
+
+    /* Cleared on shopify:section:unload so no interval survives a re-render. */
+    root._pdpTeardown = function () { teardown.forEach(function (fn) { fn(); }); };
+  }
+
+  function boot(scope) {
+    (scope || document).querySelectorAll(SELECTOR).forEach(init);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { boot(); });
+  } else {
+    boot();
+  }
+
+  /* Theme editor: sections are re-rendered without a page load. */
+  document.addEventListener('shopify:section:load', function (e) { boot(e.target); });
+  document.addEventListener('shopify:section:unload', function (e) {
+    e.target.querySelectorAll(SELECTOR).forEach(function (r) {
+      if (typeof r._pdpTeardown === 'function') r._pdpTeardown();
+    });
+  });
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Volmee Product Page",
+  "tag": "section",
+  "class": "volmee-pdp-section",
+  "max_blocks": 30,
+  "settings": [
+    { "type": "product", "id": "product", "label": "Product",
+      "info": "Leave empty on a product template to use that product automatically." },
+
+    { "type": "header", "content": "Above the fold" },
+    { "type": "text", "id": "title", "label": "Product title",
+      "info": "Leave empty to use the product's own title." },
+    { "type": "text", "id": "subtitle", "label": "Subtitle", "default": "Wellness you wear." },
+    { "type": "checkbox", "id": "show_gallery", "label": "Show product image", "default": true },
+    { "type": "image_picker", "id": "main_image", "label": "Main image override" },
+
+    { "type": "header", "content": "Rating strip" },
+    { "type": "checkbox", "id": "show_rating", "label": "Show star rating", "default": true },
+    { "type": "range", "id": "rating_value", "label": "Fallback rating", "min": 3, "max": 5, "step": 0.1, "default": 4.8 },
+    { "type": "number", "id": "rating_count", "label": "Fallback review count", "default": 0,
+      "info": "Used only if no review app metafield is found. It is shown to customers, so it must be a true number — leave at 0 to hide the strip until you have real reviews." },
+    { "type": "text", "id": "rating_noun", "label": "Rating noun", "default": "verified reviews" },
+
+    { "type": "header", "content": "Bundle offer" },
+    { "type": "select", "id": "bundle_mode", "label": "Bundle mode", "default": "variant",
+      "options": [
+        { "value": "variant", "label": "Variants — price set in Shopify (recommended)" },
+        { "value": "quantity", "label": "Quantity + automatic discount" }
+      ],
+      "info": "Variants: paste a variant ID into each block; the page price IS the checkout price. Quantity: the radio sets quantity and a Shopify automatic volume discount applies at checkout — the percentages below must match that discount rule exactly." },
+    { "type": "text", "id": "bundle_heading", "label": "Selector heading", "default": "Choose your bundle" },
+    { "type": "select", "id": "savings_style", "label": "Show savings as", "default": "percent",
+      "options": [
+        { "value": "percent", "label": "Percentage (Save 33%)" },
+        { "value": "amount", "label": "Amount (Save $40.00)" }
+      ] },
+    { "type": "checkbox", "id": "show_unit_price", "label": "Show per-unit price", "default": true },
+
+    { "type": "header", "content": "Call to action" },
+    { "type": "text", "id": "cta_label", "label": "Button label", "default": "BUY NOW" },
+    { "type": "text", "id": "sold_out_label", "label": "Sold-out label", "default": "Sold out" },
+    { "type": "checkbox", "id": "go_to_checkout", "label": "Go straight to checkout", "default": true,
+      "info": "On: adds the bundle and jumps to checkout. Off: adds it and opens the cart." },
+    { "type": "text", "id": "cta_subtext", "label": "Text under the button", "default": "Free express shipping · Ships in 24 hours" },
+    { "type": "checkbox", "id": "show_instalments", "label": "Show instalment price", "default": false,
+      "info": "Only turn this on if the store actually offers a 4-payment provider at checkout." },
+    { "type": "text", "id": "instalment_prefix", "label": "Instalment prefix", "default": "or 4 interest-free payments of" },
+    { "type": "text", "id": "instalment_suffix", "label": "Instalment suffix", "default": "" },
+    { "type": "checkbox", "id": "show_sticky", "label": "Sticky mobile buy bar", "default": true },
+
+    { "type": "header", "content": "Payment icons",
+      "info": "Only switch on methods this store really accepts at checkout." },
+    { "type": "text", "id": "payment_label", "label": "Label above icons", "default": "Secure, encrypted checkout" },
+    { "type": "checkbox", "id": "pay_visa", "label": "Visa", "default": true },
+    { "type": "checkbox", "id": "pay_mastercard", "label": "Mastercard", "default": true },
+    { "type": "checkbox", "id": "pay_amex", "label": "American Express", "default": true },
+    { "type": "checkbox", "id": "pay_paypal", "label": "PayPal", "default": true },
+    { "type": "checkbox", "id": "pay_shoppay", "label": "Shop Pay", "default": true },
+    { "type": "checkbox", "id": "pay_applepay", "label": "Apple Pay", "default": true },
+    { "type": "checkbox", "id": "pay_googlepay", "label": "Google Pay", "default": true },
+    { "type": "checkbox", "id": "pay_afterpay", "label": "Afterpay", "default": false },
+    { "type": "checkbox", "id": "pay_zip", "label": "Zip", "default": false },
+
+    { "type": "header", "content": "Below the fold" },
+    { "type": "text", "id": "reviews_heading", "label": "Reviews heading", "default": "What people are saying" },
+    { "type": "checkbox", "id": "reviews_autoplay", "label": "Auto-advance reviews", "default": true },
+    { "type": "range", "id": "reviews_autoplay_seconds", "label": "Auto-advance every", "min": 3, "max": 12, "step": 1, "unit": "s", "default": 5 },
+    { "type": "checkbox", "id": "show_description", "label": "Show description", "default": true },
+    { "type": "text", "id": "description_heading", "label": "Description heading", "default": "About the ring" },
+    { "type": "richtext", "id": "description", "label": "Description",
+      "info": "Leave empty to use the product description from Shopify." },
+    { "type": "text", "id": "features_heading", "label": "Features heading", "default": "What it tracks" },
+    { "type": "text", "id": "specs_heading", "label": "Specs heading", "default": "Specifications" },
+    { "type": "textarea", "id": "specs", "label": "Specifications",
+      "info": "One per line, as: Label | Value",
+      "default": "Battery life | Up to 7 days per charge\nCharging | 90 minutes, magnetic dock\nWater resistance | 10 ATM (100m)\nMaterials | Titanium shell, medical-grade inner\nWeight | 3-5g depending on size\nConnectivity | Bluetooth 5.2\nCompatibility | iOS 14+ and Android 8+\nSizes | US 6-13 (free sizing kit included)" },
+    { "type": "text", "id": "faq_heading", "label": "FAQ heading", "default": "Questions, answered" },
+
+    { "type": "header", "content": "Colours and type" },
+    { "type": "color", "id": "accent_color", "label": "Accent", "default": "#14110f" },
+    { "type": "color", "id": "accent_text_color", "label": "Accent text", "default": "#ffffff" },
+    { "type": "color", "id": "bg_color", "label": "Background", "default": "#ffffff" },
+    { "type": "color", "id": "surface_color", "label": "Card background", "default": "#faf7f2" },
+    { "type": "color", "id": "text_color", "label": "Text", "default": "#14110f" },
+    { "type": "color", "id": "muted_color", "label": "Muted text", "default": "#6f6a63" },
+    { "type": "color", "id": "border_color", "label": "Borders", "default": "#e6e1d8" },
+    { "type": "color", "id": "save_color", "label": "Savings", "default": "#c8102e" },
+    { "type": "select", "id": "heading_font", "label": "Heading font", "default": "serif",
+      "options": [
+        { "value": "serif", "label": "Serif" },
+        { "value": "sans", "label": "Sans-serif" },
+        { "value": "theme", "label": "Inherit from theme" }
+      ] },
+    { "type": "range", "id": "corner_radius", "label": "Corner radius", "min": 0, "max": 24, "step": 2, "unit": "px", "default": 12 },
+    { "type": "range", "id": "max_width", "label": "Max width", "min": 900, "max": 1400, "step": 20, "unit": "px", "default": 1180 }
+  ],
+  "blocks": [
+    {
+      "type": "usp",
+      "name": "USP",
+      "settings": [
+        { "type": "select", "id": "icon", "label": "Icon", "default": "moon",
+          "options": [
+            { "value": "heart", "label": "Heart" },
+            { "value": "pulse", "label": "Heart rate" },
+            { "value": "moon", "label": "Sleep" },
+            { "value": "battery", "label": "Battery" },
+            { "value": "drop", "label": "Water" },
+            { "value": "feather", "label": "Feather" },
+            { "value": "run", "label": "Activity" },
+            { "value": "sun", "label": "Readiness" },
+            { "value": "chart", "label": "Insights" },
+            { "value": "ring", "label": "Ring" },
+            { "value": "bolt", "label": "Bolt" },
+            { "value": "bluetooth", "label": "Bluetooth" },
+            { "value": "truck", "label": "Shipping" },
+            { "value": "lock", "label": "Lock" },
+            { "value": "shield", "label": "Shield" },
+            { "value": "refresh", "label": "Returns" },
+            { "value": "check", "label": "Check" }
+          ] },
+        { "type": "text", "id": "text", "label": "Text", "default": "Sleep tracking" }
+      ]
+    },
+    {
+      "type": "bundle",
+      "name": "Bundle option",
+      "settings": [
+        { "type": "text", "id": "label", "label": "Label", "default": "Buy 2" },
+        { "type": "number", "id": "units", "label": "Number of rings", "default": 2 },
+        { "type": "text", "id": "note", "label": "Small note under the label", "default": "" },
+        { "type": "text", "id": "variant_id", "label": "Variant ID",
+          "info": "Variants mode only. Products → the variant → copy the variant= number from the browser URL." },
+        { "type": "range", "id": "discount_percent", "label": "Discount %", "min": 0, "max": 60, "step": 1, "default": 0,
+          "info": "Quantity mode only. Must match your Shopify automatic volume discount exactly." },
+        { "type": "checkbox", "id": "is_hero", "label": "Pre-select and highlight", "default": false },
+        { "type": "text", "id": "badge", "label": "Badge text", "default": "Most popular" }
+      ]
+    },
+    {
+      "type": "trust",
+      "name": "Trust badge",
+      "settings": [
+        { "type": "select", "id": "icon", "label": "Icon", "default": "truck",
+          "options": [
+            { "value": "truck", "label": "Shipping" },
+            { "value": "lock", "label": "Lock" },
+            { "value": "shield", "label": "Shield" },
+            { "value": "refresh", "label": "Returns" },
+            { "value": "check", "label": "Check" },
+            { "value": "heart", "label": "Heart" },
+            { "value": "bolt", "label": "Bolt" }
+          ] },
+        { "type": "text", "id": "title", "label": "Title", "default": "Free shipping" },
+        { "type": "text", "id": "text", "label": "Subtext", "default": "On every order" }
+      ]
+    },
+    {
+      "type": "review",
+      "name": "Review",
+      "settings": [
+        { "type": "range", "id": "stars", "label": "Stars", "min": 1, "max": 5, "step": 1, "default": 5 },
+        { "type": "textarea", "id": "text", "label": "Review", "default": "Placeholder review — replace with a real customer review." },
+        { "type": "text", "id": "name", "label": "Name", "default": "Customer name" },
+        { "type": "text", "id": "meta", "label": "Meta line", "default": "Verified buyer" },
+        { "type": "image_picker", "id": "avatar", "label": "Photo" }
+      ]
+    },
+    {
+      "type": "feature",
+      "name": "Feature",
+      "settings": [
+        { "type": "select", "id": "icon", "label": "Icon", "default": "chart",
+          "options": [
+            { "value": "moon", "label": "Sleep" },
+            { "value": "pulse", "label": "Heart rate" },
+            { "value": "sun", "label": "Readiness" },
+            { "value": "run", "label": "Activity" },
+            { "value": "chart", "label": "Insights" },
+            { "value": "battery", "label": "Battery" },
+            { "value": "drop", "label": "Water" },
+            { "value": "feather", "label": "Feather" },
+            { "value": "ring", "label": "Ring" },
+            { "value": "bluetooth", "label": "Bluetooth" },
+            { "value": "heart", "label": "Heart" },
+            { "value": "bolt", "label": "Bolt" }
+          ] },
+        { "type": "text", "id": "title", "label": "Title", "default": "Sleep score" },
+        { "type": "textarea", "id": "text", "label": "Text", "default": "" }
+      ]
+    },
+    {
+      "type": "faq",
+      "name": "FAQ",
+      "settings": [
+        { "type": "text", "id": "question", "label": "Question", "default": "How long does shipping take?" },
+        { "type": "richtext", "id": "answer", "label": "Answer", "default": "<p>Add your answer here.</p>" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Volmee Product Page",
+      "blocks": [
+        { "type": "usp", "settings": { "icon": "moon", "text": "Sleep tracking" } },
+        { "type": "usp", "settings": { "icon": "pulse", "text": "24/7 heart rate" } },
+        { "type": "usp", "settings": { "icon": "battery", "text": "7-day battery" } },
+        { "type": "usp", "settings": { "icon": "chart", "text": "Recovery insights" } },
+
+        { "type": "bundle", "settings": { "label": "Buy 1", "units": 1, "note": "Try it out", "discount_percent": 0, "is_hero": false } },
+        { "type": "bundle", "settings": { "label": "Buy 2", "units": 2, "note": "One for your partner", "discount_percent": 15, "is_hero": true, "badge": "Most popular" } },
+        { "type": "bundle", "settings": { "label": "Buy 3", "units": 3, "note": "Best value per ring", "discount_percent": 25, "is_hero": false } },
+
+        { "type": "trust", "settings": { "icon": "truck", "title": "Free shipping", "text": "On every order" } },
+        { "type": "trust", "settings": { "icon": "lock", "title": "Secure checkout", "text": "256-bit encrypted" } },
+        { "type": "trust", "settings": { "icon": "refresh", "title": "30-day guarantee", "text": "Money back, no questions" } },
+
+        { "type": "review", "settings": { "stars": 5, "name": "Reviewer name", "meta": "Verified buyer", "text": "Placeholder review. Replace with a real customer review before this page goes live." } },
+        { "type": "review", "settings": { "stars": 5, "name": "Reviewer name", "meta": "Verified buyer", "text": "Placeholder review. Replace with a real customer review before this page goes live." } },
+        { "type": "review", "settings": { "stars": 5, "name": "Reviewer name", "meta": "Verified buyer", "text": "Placeholder review. Replace with a real customer review before this page goes live." } },
+        { "type": "review", "settings": { "stars": 4, "name": "Reviewer name", "meta": "Verified buyer", "text": "Placeholder review. Replace with a real customer review before this page goes live." } },
+        { "type": "review", "settings": { "stars": 5, "name": "Reviewer name", "meta": "Verified buyer", "text": "Placeholder review. Replace with a real customer review before this page goes live." } },
+
+        { "type": "feature", "settings": { "icon": "moon", "title": "Sleep score", "text": "Stages, duration and disturbances, summarised into one number each morning." } },
+        { "type": "feature", "settings": { "icon": "sun", "title": "Morning readiness", "text": "Tells you whether today is a push day or a recovery day." } },
+        { "type": "feature", "settings": { "icon": "pulse", "title": "Resting heart rate", "text": "Continuous overnight tracking with trends over weeks and months." } },
+        { "type": "feature", "settings": { "icon": "run", "title": "Steps & activity", "text": "Automatic movement tracking without a screen on your wrist." } },
+
+        { "type": "faq", "settings": { "question": "How do I find my ring size?", "answer": "<p>Every order includes a free sizing kit. Wear the sizer for 24 hours, then confirm your size and we ship the ring.</p>" } },
+        { "type": "faq", "settings": { "question": "How long does shipping take?", "answer": "<p>Add your real dispatch and delivery windows here, including where orders ship from.</p>" } },
+        { "type": "faq", "settings": { "question": "Is there a subscription?", "answer": "<p>State clearly whether the app requires a subscription. This is the single biggest objection for smart rings.</p>" } },
+        { "type": "faq", "settings": { "question": "How long does the battery last?", "answer": "<p>Up to 7 days on a charge, and a full recharge takes about 90 minutes on the magnetic dock.</p>" } },
+        { "type": "faq", "settings": { "question": "Can I wear it in the shower or pool?", "answer": "<p>Yes — it is rated to 10 ATM, so showering and swimming are fine.</p>" } },
+        { "type": "faq", "settings": { "question": "What if it is not for me?", "answer": "<p>Describe your returns window and how a refund is requested.</p>" } }
+      ]
+    }
+  ]
+}
+{% endschema %}
