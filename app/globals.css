@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ───────────── BRAND TOKENS — rebrand here ───────────── */
+:root {
+  --color-primary: #408a71;      /* main brand colour: buttons, accents */
+  --color-primary-dark: #2f6b57; /* hover + small text on light bg (AA contrast) */
+  --color-cream: #fffbb1;        /* highlight sections, badges */
+  --color-sage: #aeb877;         /* secondary accent */
+  --color-bg: #fffef6;           /* page background */
+  --color-ink: #1f2a24;          /* body text */
+  --color-ink-soft: #4a5750;     /* muted text */
+  --color-line: #e8e6d6;         /* borders */
+  --radius: 14px;
+  /* Fonts are loaded in app/layout.tsx and exposed as --font-heading / --font-body */
+}
+
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { font-family: var(--font-heading), system-ui, sans-serif; letter-spacing: -0.01em; }
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-brand px-6 py-3.5 font-heading font-semibold transition
+      focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-dark
+      disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  /* Primary CTA uses dark brand green so white text passes WCAG AA at any size */
+  .btn-primary { @apply btn bg-primary-dark text-white hover:bg-primary active:scale-[0.99]; }
+  .btn-outline { @apply btn border-2 border-primary-dark text-primary-dark hover:bg-primary-dark hover:text-white; }
+  .section { @apply py-14 md:py-20; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.16em] text-primary-dark; }
+  .h2 { @apply font-heading text-2xl font-bold md:text-4xl; }
+}
+
+/* Legal pages */
+.legal h2 { @apply mt-8 mb-2 font-heading text-xl font-semibold; }
+.legal p, .legal li { @apply mb-3 leading-relaxed text-ink-soft; }
+.legal ul { @apply list-disc pl-5; }
+.legal a { @apply text-primary-dark underline; }
+
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details[open] .faq-icon { transform: rotate(45deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
